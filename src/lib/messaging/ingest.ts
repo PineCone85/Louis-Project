@@ -9,6 +9,7 @@ import { truncate } from "@/lib/format";
 import { waIdToPhone } from "@/lib/phone";
 import type { WhatsAppEcho } from "@/lib/whatsapp/webhook";
 import { evaluateAutoReply } from "@/lib/auto-reply/engine";
+import { whatsAppAvailable } from "@/lib/whatsapp/accounts";
 import { dispatchWorkflowEvent } from "@/lib/workflows/engine";
 import { findClientByEmail, findClientByPhone } from "./matching";
 import { createNotification } from "./notifications";
@@ -110,6 +111,9 @@ export async function ingestEmail(input: IngestEmailInput): Promise<IngestResult
   const automated = property24?.email ? false : isAutomatedEmail(parsed);
   if (!counterpart && direction === "outbound") counterpart = parsed.cc.find((a) => !selves.has(a.address)) ?? null;
   if (!counterpart) return { message: null, created: false, client: null };
+  // Only hold a Property24 enquiry back (to see whether the enquirer also writes on WhatsApp) when WhatsApp
+  // is connected. Without it there is nothing to wait for, so the email reply goes out straight away.
+  const holdForWhatsApp = Boolean(property24?.email) && (await whatsAppAvailable());
 
   if (direction === "outbound" && !settings.syncSentMail) return { message: null, created: false, client: null };
 
@@ -176,7 +180,7 @@ export async function ingestEmail(input: IngestEmailInput): Promise<IngestResult
       inReplyTo: parsed.inReplyTo,
       referencesHeader: parsed.references,
       attachments: parsed.attachments,
-      autoReplyPending: Boolean(property24?.email),
+      autoReplyPending: holdForWhatsApp,
       status: direction === "inbound" ? "received" : "sent",
       readAt: direction === "outbound" || input.historical ? new Date() : null,
       sentAt: parsed.sentAt,
@@ -212,7 +216,7 @@ export async function ingestEmail(input: IngestEmailInput): Promise<IngestResult
           : `New email from ${counterpart.name ?? counterpart.address}`,
       body: parsed.subject || truncate(parsed.text, 120),
     });
-    // A Property24 enquiry is answered later (see processPendingProperty24Replies): by WhatsApp if the
+    // With WhatsApp connected, a Property24 enquiry is answered later (see processPendingProperty24Replies): by WhatsApp if the
     // enquirer also writes there, otherwise by email.
     if (!inserted.autoReplyPending) await evaluateAutoReply({
       channel: "email",
