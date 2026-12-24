@@ -41,6 +41,7 @@ describe("Property24 enquiries", () => {
       propertyAddress: "5 Example Road, Wapadrand",
       webRef: "P24-100000000",
       price: "R 11 500",
+      listingUrl: "https://www.property24.com/to-rent/wapadrand/pretoria/gauteng/127/100000000",
       message: "Hi Louis, I'm interested in this property, please contact me.",
     });
   });
@@ -52,5 +53,19 @@ describe("Property24 enquiries", () => {
 
   it("returns null when there is nobody to reply to", () => {
     expect(parseProperty24Enquiry({ from, subject: "Contact Request", text: "Enquiry by: Nobody" })).toBeNull();
+  });
+});
+
+describe("Property24 template placeholders", () => {
+  it("fills the listing link and address from the stored enquiry email", async () => {
+    const { renderTemplate } = await import("@/lib/auto-reply/render");
+    const e = parseProperty24Enquiry({ from, subject: "Property24 P24-100000000 Contact Request", text: body });
+    const out = renderTemplate("Hi {{first_name}}, see {{property_link}} ({{property_address}})", {
+      client: null,
+      contactName: "Test Tenant",
+      settings: { agentName: "", agencyName: "", agentPhone: "" },
+      property: { link: e!.listingUrl, address: e!.propertyAddress },
+    });
+    expect(out).toBe("Hi Test, see https://www.property24.com/to-rent/wapadrand/pretoria/gauteng/127/100000000 (5 Example Road, Wapadrand)");
   });
 });

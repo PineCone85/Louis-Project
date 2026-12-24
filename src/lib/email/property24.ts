@@ -12,6 +12,8 @@ export type Property24Enquiry = {
   propertyAddress: string | null;
   webRef: string | null;
   price: string | null;
+  /** The Property24 page of the listing, as linked at the end of the email. */
+  listingUrl: string | null;
 };
 
 const LABELS = ["Address", "Web ref", "Enquiry by", "Contact Number", "Email Address", "Message"];
@@ -64,5 +66,6 @@ export function parseProperty24Enquiry(parsed: Pick<ParsedEmail, "from" | "subje
     propertyAddress: field(text, "Address"),
     webRef: field(text, "Web ref"),
     price,
+    listingUrl: text.match(/https?:\/\/(?:www\.)?property24\.com\/(?:to-rent|for-sale)\/[^\s<>"')\]]+/i)?.[0]?.replace(/[.,;:]+$/, "") ?? null,
   };
 }

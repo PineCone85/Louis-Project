@@ -4,6 +4,8 @@ export type RenderContext = {
   client: Pick<Client, "firstName" | "lastName"> | null;
   contactName?: string | null;
   settings: Pick<Settings, "agentName" | "agencyName" | "agentPhone">;
+  /** The listing a Property24 enquiry was about, when the message is one. */
+  property?: { link: string | null; address: string | null } | null;
 };
 
 /**
@@ -26,6 +28,8 @@ export function renderTemplate(template: string, context: RenderContext): string
     agent_name: context.settings.agentName || "",
     agency_name: context.settings.agencyName || "",
     agent_phone: context.settings.agentPhone || "",
+    property_link: context.property?.link ?? "",
+    property_address: context.property?.address ?? "",
   };
 
   return template.replace(/\{\{\s*([a-z_]+)\s*\}\}/gi, (match, key: string) => {
