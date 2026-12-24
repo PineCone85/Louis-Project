@@ -120,7 +120,7 @@ export async function ingestEmail(input: IngestEmailInput): Promise<IngestResult
   let client = await findClientByEmail(counterpart.address);
   if (!client) {
     if (direction === "outbound") return { message: null, created: false, client: null };
-    const willCreateClient = settings.autoCreateClients && !input.historical && !automated;
+    const willCreateClient = settings.autoCreateClients && !input.historical && Boolean(property24?.email);
     if (!settings.trackUnknownSenders && !willCreateClient) return { message: null, created: false, client: null };
   }
 
@@ -190,9 +190,9 @@ export async function ingestEmail(input: IngestEmailInput): Promise<IngestResult
 
   if (!inserted) return { message: null, created: false, client };
 
-  // A genuine new enquiry (not a newsletter, bounce or automated notice) becomes a client straight away.
+  // Only a Property24 enquiry becomes a client automatically. Other senders are never added.
   let autoCreated = false;
-  if (!client && direction === "inbound" && !input.historical && settings.autoCreateClients && !automated) {
+  if (!client && direction === "inbound" && !input.historical && settings.autoCreateClients && property24?.email) {
     try {
       client = await createClientFromEmail(counterpart, property24);
       autoCreated = true;

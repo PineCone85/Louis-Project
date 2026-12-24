@@ -114,8 +114,8 @@ export function ProfileForm({ settings }: { settings: Settings }) {
           <label className="flex cursor-pointer items-start gap-3 text-[13px]">
             <input type="checkbox" name="autoCreateClients" defaultChecked={settings.autoCreateClients} className="checkbox mt-0.5" />
             <span>
-              <span className="font-medium text-ink">Add new email senders as clients automatically</span>
-              <span className="block text-ink-muted">Anyone who emails you who is not a client yet is added to Clients with their name and email address. Newsletters, notifications and bounces are never added.</span>
+              <span className="font-medium text-ink">Add Property24 enquirers as clients automatically</span>
+              <span className="block text-ink-muted">Anyone who enquires about one of your Property24 listings is added to Clients as a tenant, with their name, email address and phone number. Other senders are never added.</span>
             </span>
           </label>
           <label className="flex cursor-pointer items-start gap-3 text-[13px]">
