@@ -1,0 +1,56 @@
+import { describe, expect, it } from "vitest";
+import { isProperty24Enquiry, parseProperty24Enquiry } from "@/lib/email/property24";
+
+const from = { name: "Property24 on behalf of 'Test Tenant '", address: "no-reply@property24.com" };
+
+// Fictional details, laid out as in a Property24 contact request.
+const body = `This is a record of a listing enquiry you received via the WhatsApp contact form.
+R 11 500
+2 Bedroom Townhouse
+Wapadrand
+Rize Property Professionals
+Address:
+5 Example Road, Wapadrand
+Web ref:
+P24-100000000
+Enquiry by:
+Test Tenant
+Contact
+Number:
+082 000 0000 ( WhatsApp Test Tenant )
+Email
+Address:
+test.tenant@example.com
+Message:
+Hi Louis, I'm interested in this property, please contact me.
+https://www.property24.com/to-rent/wapadrand/pretoria/gauteng/127/100000000`;
+
+describe("Property24 enquiries", () => {
+  it("recognises Property24 contact requests only", () => {
+    expect(isProperty24Enquiry({ from, subject: "Property24 P24-100000000 Contact Request" })).toBe(true);
+    expect(isProperty24Enquiry({ from: { name: null, address: "no-reply@example.com" }, subject: "Contact Request" })).toBe(false);
+    expect(isProperty24Enquiry({ from, subject: "Your monthly newsletter" })).toBe(false);
+  });
+
+  it("reads the enquirer and the listing from the body", () => {
+    const e = parseProperty24Enquiry({ from, subject: "Property24 P24-100000000 Contact Request", text: body });
+    expect(e).toMatchObject({
+      name: "Test Tenant",
+      email: "test.tenant@example.com",
+      phone: "+27820000000",
+      propertyAddress: "5 Example Road, Wapadrand",
+      webRef: "P24-100000000",
+      price: "R 11 500",
+      message: "Hi Louis, I'm interested in this property, please contact me.",
+    });
+  });
+
+  it("falls back to the 'on behalf of' name and any non-Property24 address", () => {
+    const e = parseProperty24Enquiry({ from, subject: "Contact Request", text: "Reach me on someone@example.org please" });
+    expect(e).toMatchObject({ name: "Test Tenant", email: "someone@example.org", phone: null });
+  });
+
+  it("returns null when there is nobody to reply to", () => {
+    expect(parseProperty24Enquiry({ from, subject: "Contact Request", text: "Enquiry by: Nobody" })).toBeNull();
+  });
+});

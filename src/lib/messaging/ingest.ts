@@ -2,6 +2,7 @@ import { and, asc, eq, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { clients, messages, type Client, type Message, type Settings, type WhatsAppMedia } from "@/lib/db/schema";
 import { isAutomatedEmail } from "@/lib/gmail/mime";
+import { parseProperty24Enquiry, type Property24Enquiry } from "@/lib/email/property24";
 import type { ParsedEmail } from "@/lib/email/types";
 import { sanitizeEmailHtml } from "@/lib/sanitize";
 import { truncate } from "@/lib/format";
@@ -42,17 +43,37 @@ async function touchClient(client: Client, direction: "inbound" | "outbound", at
 // ---------------------------------------------------------------------------
 
 /** Creates a client from the sender of a new incoming email and links the sender's earlier messages. */
-async function createClientFromEmail(contact: { name: string | null; address: string }): Promise<Client> {
+async function createClientFromEmail(contact: { name: string | null; address: string }, enquiry: Property24Enquiry | null = null): Promise<Client> {
   const { firstName, lastName } = nameFromContact(contact.name, contact.address);
   const [created] = await db
     .insert(clients)
-    .values({ firstName, lastName, email: contact.address.toLowerCase(), source: "Email enquiry" })
+    .values({
+      firstName,
+      lastName,
+      email: contact.address.toLowerCase(),
+      ...(enquiry
+        ? {
+            phone: enquiry.phone,
+            clientType: "tenant",
+            source: "Property24",
+            notes: [
+              "Property24 enquiry",
+              enquiry.propertyAddress && `Property: ${enquiry.propertyAddress}`,
+              enquiry.webRef && `Web ref: ${enquiry.webRef}`,
+              enquiry.price && `Asking: ${enquiry.price}`,
+              enquiry.message && `Message: ${enquiry.message}`,
+            ]
+              .filter(Boolean)
+              .join("\n"),
+          }
+        : { source: "Email enquiry" }),
+    })
     .returning();
   await logActivity({
     clientId: created.id,
     type: "client_created",
     title: "Client added automatically",
-    body: `Created from an email sent by ${contact.address}`,
+    body: enquiry ? `Created from a Property24 enquiry (${enquiry.webRef ?? "no web ref"})` : `Created from an email sent by ${contact.address}`,
   });
   await relinkMessagesForClient(created);
   await dispatchWorkflowEvent({ trigger: "client.created", client: created });
@@ -82,6 +103,11 @@ export async function ingestEmail(input: IngestEmailInput): Promise<IngestResult
   const direction: "inbound" | "outbound" = fromSelf ? "outbound" : "inbound";
 
   let counterpart = direction === "inbound" ? parsed.from : (parsed.to.find((a) => !selves.has(a.address)) ?? parsed.to[0] ?? null);
+  // Property24 sends enquiries from its own no-reply address "on behalf of" the enquirer, whose details
+  // are in the body. Treat the enquirer as the sender, so they become the client and receive the reply.
+  const property24 = direction === "inbound" ? parseProperty24Enquiry(parsed) : null;
+  if (property24?.email) counterpart = { name: property24.name, address: property24.email };
+  const automated = property24?.email ? false : isAutomatedEmail(parsed);
   if (!counterpart && direction === "outbound") counterpart = parsed.cc.find((a) => !selves.has(a.address)) ?? null;
   if (!counterpart) return { message: null, created: false, client: null };
 
@@ -90,7 +116,7 @@ export async function ingestEmail(input: IngestEmailInput): Promise<IngestResult
   let client = await findClientByEmail(counterpart.address);
   if (!client) {
     if (direction === "outbound") return { message: null, created: false, client: null };
-    const willCreateClient = settings.autoCreateClients && !input.historical && !isAutomatedEmail(parsed);
+    const willCreateClient = settings.autoCreateClients && !input.historical && !automated;
     if (!settings.trackUnknownSenders && !willCreateClient) return { message: null, created: false, client: null };
   }
 
@@ -161,9 +187,9 @@ export async function ingestEmail(input: IngestEmailInput): Promise<IngestResult
 
   // A genuine new enquiry (not a newsletter, bounce or automated notice) becomes a client straight away.
   let autoCreated = false;
-  if (!client && direction === "inbound" && !input.historical && settings.autoCreateClients && !isAutomatedEmail(parsed)) {
+  if (!client && direction === "inbound" && !input.historical && settings.autoCreateClients && !automated) {
     try {
-      client = await createClientFromEmail(counterpart);
+      client = await createClientFromEmail(counterpart, property24);
       autoCreated = true;
       inserted.clientId = client.id;
     } catch (error) {
@@ -192,14 +218,14 @@ export async function ingestEmail(input: IngestEmailInput): Promise<IngestResult
       client: autoCreated ? null : client,
       isNewContact,
       settings,
-      safeToReply: !isAutomatedEmail(parsed) && Date.now() - parsed.sentAt.getTime() < AUTO_REPLY_MAX_AGE_MS,
+      safeToReply: !automated && Date.now() - parsed.sentAt.getTime() < AUTO_REPLY_MAX_AGE_MS,
     });
     await dispatchWorkflowEvent({
       trigger: "message.received",
       client,
       message: inserted,
       contact: { name: counterpart.name, address: counterpart.address },
-      extra: { is_new_contact: isNewContact, safe_to_reply: !isAutomatedEmail(parsed) },
+      extra: { is_new_contact: isNewContact, safe_to_reply: !automated },
     });
   } else if (direction === "outbound" && !input.historical && client) {
     await dispatchWorkflowEvent({ trigger: "message.sent", client, message: inserted, contact: { name: counterpart.name, address: counterpart.address } });
