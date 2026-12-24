@@ -176,6 +176,7 @@ export async function ingestEmail(input: IngestEmailInput): Promise<IngestResult
       inReplyTo: parsed.inReplyTo,
       referencesHeader: parsed.references,
       attachments: parsed.attachments,
+      autoReplyPending: Boolean(property24?.email),
       status: direction === "inbound" ? "received" : "sent",
       readAt: direction === "outbound" || input.historical ? new Date() : null,
       sentAt: parsed.sentAt,
@@ -211,7 +212,9 @@ export async function ingestEmail(input: IngestEmailInput): Promise<IngestResult
           : `New email from ${counterpart.name ?? counterpart.address}`,
       body: parsed.subject || truncate(parsed.text, 120),
     });
-    await evaluateAutoReply({
+    // A Property24 enquiry is answered later (see processPendingProperty24Replies): by WhatsApp if the
+    // enquirer also writes there, otherwise by email.
+    if (!inserted.autoReplyPending) await evaluateAutoReply({
       channel: "email",
       message: inserted,
       // A client created from this very email is still a new enquiry for "unknown contact" rules.

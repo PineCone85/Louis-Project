@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { safeEqual } from "@/lib/crypto";
 import { syncEmailAccounts } from "@/lib/email/sync";
 import { env } from "@/lib/env";
+import { processPendingProperty24Replies } from "@/lib/messaging/property24-replies";
 import { runScheduledWorkflows } from "@/lib/workflows/scheduled";
 
 export const maxDuration = 60;
@@ -19,5 +20,9 @@ export async function GET(request: NextRequest) {
     console.error("[workflows] scheduled check failed:", error);
     return null;
   });
-  return NextResponse.json({ ...result, workflows });
+  const property24 = await processPendingProperty24Replies().catch((error) => {
+    console.error("[property24] pending replies failed:", error);
+    return null;
+  });
+  return NextResponse.json({ ...result, workflows, property24 });
 }

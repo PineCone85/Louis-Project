@@ -1,0 +1,1 @@
+ALTER TABLE "messages" ADD COLUMN "auto_reply_pending" boolean DEFAULT false NOT NULL;

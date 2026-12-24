@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth/session";
 import { syncEmailAccounts } from "@/lib/email/sync";
+import { processPendingProperty24Replies } from "@/lib/messaging/property24-replies";
 import { runScheduledWorkflows } from "@/lib/workflows/scheduled";
 
 export const maxDuration = 60;
@@ -12,5 +13,9 @@ export async function POST() {
     console.error("[workflows] scheduled check failed:", error);
     return null;
   });
-  return NextResponse.json({ ...result, workflows });
+  const property24 = await processPendingProperty24Replies().catch((error) => {
+    console.error("[property24] pending replies failed:", error);
+    return null;
+  });
+  return NextResponse.json({ ...result, workflows, property24 });
 }

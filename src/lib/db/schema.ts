@@ -160,6 +160,8 @@ export const messages = pgTable(
     errorMessage: text("error_message"),
     isAutoReply: boolean("is_auto_reply").notNull().default(false),
     autoReplyRuleId: uuid("auto_reply_rule_id"),
+    /** A Property24 enquiry waiting to see whether the enquirer also writes on WhatsApp, before an email reply goes out. */
+    autoReplyPending: boolean("auto_reply_pending").notNull().default(false),
     readAt: timestamp("read_at", { withTimezone: true }),
     sentAt: timestamp("sent_at", { withTimezone: true }).notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

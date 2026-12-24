@@ -64,6 +64,13 @@
       "when": 1793500000000,
       "tag": "0008_auto_create_clients",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798118422274,
+      "tag": "0009_property24_pending_reply",
+      "breakpoints": true
     }
   ]
 }
