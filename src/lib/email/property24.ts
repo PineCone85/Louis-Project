@@ -69,3 +69,19 @@ export function parseProperty24Enquiry(parsed: Pick<ParsedEmail, "from" | "subje
     listingUrl: text.match(/https?:\/\/(?:www\.)?property24\.com\/(?:to-rent|for-sale)\/[^\s<>"')\]]+/i)?.[0]?.replace(/[.,;:]+$/, "") ?? null,
   };
 }
+
+/** The listing a stored Property24 enquiry email was about, for the {{property_link}} and {{property_address}} placeholders. */
+export function propertyFromMessage(message: {
+  channel: string;
+  fromAddress: string | null;
+  subject: string | null;
+  bodyText: string | null;
+}): { link: string | null; address: string | null } | null {
+  if (message.channel !== "email") return null;
+  const enquiry = parseProperty24Enquiry({
+    from: message.fromAddress ? { name: null, address: message.fromAddress } : null,
+    subject: message.subject ?? "",
+    text: message.bodyText ?? "",
+  });
+  return enquiry ? { link: enquiry.listingUrl, address: enquiry.propertyAddress } : null;
+}

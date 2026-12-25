@@ -2,6 +2,7 @@ import { createHmac } from "node:crypto";
 import { and, asc, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
+import { propertyFromMessage } from "@/lib/email/property24";
 import { renderTemplate } from "@/lib/auto-reply/render";
 import { ACTIVITY_TYPES, PROPERTY_STATUSES } from "@/lib/constants";
 import { db } from "@/lib/db";
@@ -297,6 +298,7 @@ async function runAction(action: WorkflowAction, env: Env): Promise<WorkflowStep
         client: target.client ? { firstName: target.client.firstName, lastName: target.client.lastName } : null,
         contactName: route.name,
         settings: env.settings,
+        property: event.message && event.message.direction === "inbound" ? propertyFromMessage(event.message) : null,
       };
       const body = renderTemplate(template.body, renderContext);
       if (route.channel === "email") {

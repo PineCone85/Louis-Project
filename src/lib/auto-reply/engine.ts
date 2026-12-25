@@ -3,7 +3,7 @@ import { db } from "@/lib/db";
 import { autoReplyLog, autoReplyRules, templates, type AutoReplyRule, type Client, type Message, type Settings } from "@/lib/db/schema";
 import { isWithinBusinessHours, isWithinWeeklyWindow } from "@/lib/business-hours";
 import { logActivity } from "@/lib/messaging/activity";
-import { parseProperty24Enquiry } from "@/lib/email/property24";
+import { propertyFromMessage } from "@/lib/email/property24";
 import { renderTemplate, withSignature } from "./render";
 
 export type AutoReplyContext = {
@@ -87,12 +87,7 @@ export async function evaluateAutoReply(ctx: AutoReplyContext): Promise<void> {
     if (!template) continue;
 
     // For a Property24 enquiry, templates can use {{property_link}} and {{property_address}}.
-    const enquiry = parseProperty24Enquiry({
-      from: ctx.message.fromAddress ? { name: null, address: ctx.message.fromAddress } : null,
-      subject: ctx.message.subject ?? "",
-      text: ctx.message.bodyText ?? "",
-    });
-    const property = enquiry ? { link: enquiry.listingUrl, address: enquiry.propertyAddress } : null;
+    const property = propertyFromMessage(ctx.message);
     const renderContext = { client: ctx.client, contactName: ctx.message.contactName, settings, property };
     const body = renderTemplate(template.body, renderContext);
 
