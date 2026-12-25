@@ -2,6 +2,7 @@ import { and, eq, gt, lt, ne, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { clients, messages } from "@/lib/db/schema";
 import { evaluateAutoReply } from "@/lib/auto-reply/engine";
+import { answeredRecently } from "./auto-reply-guard";
 import { getSettings } from "@/lib/queries/settings";
 
 /** How long a Property24 enquiry waits for a WhatsApp message from the same person before it is answered by email. */
@@ -63,6 +64,7 @@ export async function processPendingProperty24Replies(now = new Date()): Promise
     }
 
     if (now.getTime() - message.sentAt.getTime() > MAX_AGE_MS) continue;
+    if (await answeredRecently(message.contactAddress, now)) continue;
 
     const [prior] = await db
       .select({ count: sql<number>`count(*)::int` })

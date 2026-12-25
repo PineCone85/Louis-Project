@@ -11,6 +11,7 @@ import type { WhatsAppEcho } from "@/lib/whatsapp/webhook";
 import { evaluateAutoReply } from "@/lib/auto-reply/engine";
 import { whatsAppAvailable } from "@/lib/whatsapp/accounts";
 import { dispatchWorkflowEvent } from "@/lib/workflows/engine";
+import { answeredRecently } from "./auto-reply-guard";
 import { findClientByEmail, findClientByPhone } from "./matching";
 import { createNotification } from "./notifications";
 import { logActivity } from "./activity";
@@ -218,7 +219,8 @@ export async function ingestEmail(input: IngestEmailInput): Promise<IngestResult
     });
     // With WhatsApp connected, a Property24 enquiry is answered later (see processPendingProperty24Replies): by WhatsApp if the
     // enquirer also writes there, otherwise by email.
-    if (!inserted.autoReplyPending) await evaluateAutoReply({
+    const alreadyAnswered = property24?.email ? await answeredRecently(inserted.contactAddress) : false;
+    if (!inserted.autoReplyPending && !alreadyAnswered) await evaluateAutoReply({
       channel: "email",
       message: inserted,
       // A client created from this very email is still a new enquiry for "unknown contact" rules.
