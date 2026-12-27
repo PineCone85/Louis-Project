@@ -9,6 +9,7 @@ import { buildReferences } from "@/lib/gmail/mime";
 import { logActivity } from "@/lib/messaging/activity";
 import { getSettings } from "@/lib/queries/settings";
 import { getDefaultEmailAccount, getEmailAccount } from "./accounts";
+import { withBannerHtml, withDisclaimerText } from "./banner";
 import { textToHtml } from "./html";
 
 export type SendEmailInput = {
@@ -50,6 +51,9 @@ export async function sendEmail(input: SendEmailInput): Promise<Message> {
   const settings = await getSettings();
   const fromAddress = account?.emailAddress ?? `${settings.agentName.split(" ")[0].toLowerCase() || "agent"}@demo.local`;
   const html = textToHtml(input.text);
+  // Automatic replies carry the Rize banner and legal disclaimer; the copy kept in the CRM stays as written.
+  const outHtml = input.isAutoReply ? withBannerHtml(html) : html;
+  const outText = input.isAutoReply ? withDisclaimerText(input.text) : input.text;
 
   // Provider ids (Gmail thread ids, Graph message ids) only mean something inside the mailbox that
   // issued them. When the conversation's mailbox is gone or differs, send a fresh message that still
@@ -75,8 +79,8 @@ export async function sendEmail(input: SendEmailInput): Promise<Message> {
       to: input.to,
       cc: input.cc,
       subject: input.subject,
-      text: input.text,
-      html,
+      text: outText,
+      html: outHtml,
       messageId: `<${randomUUID()}@${domain}>`,
       replyTo: input.replyTo ? { ...input.replyTo, threadId: providerThreadId } : null,
     });
@@ -91,8 +95,8 @@ export async function sendEmail(input: SendEmailInput): Promise<Message> {
       to: input.to,
       cc: input.cc,
       subject: input.subject,
-      text: input.text,
-      html,
+      text: outText,
+      html: outHtml,
       messageId: `<${randomUUID()}@${domain}>`,
       replyTo: input.replyTo ? { messageIdHeader: input.replyTo.messageIdHeader, references: input.replyTo.references } : null,
     });
@@ -105,7 +109,7 @@ export async function sendEmail(input: SendEmailInput): Promise<Message> {
       to: input.to,
       cc: input.cc,
       subject: input.subject,
-      html,
+      html: outHtml,
       replyToExternalId: providerMessageId,
     });
     externalId = sent.externalId;

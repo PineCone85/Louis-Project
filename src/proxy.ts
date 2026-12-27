@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { SESSION_COOKIE, verifySessionToken } from "@/lib/auth/token";
 
-const PUBLIC_PREFIXES = ["/login", "/api/webhooks/", "/api/cron/", "/_next/", "/favicon", "/icon", "/robots.txt"];
+const PUBLIC_PREFIXES = ["/login", "/api/webhooks/", "/api/cron/", "/_next/", "/favicon", "/icon", "/robots.txt", "/email/"];
 
 function isPublic(pathname: string): boolean {
   return PUBLIC_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(prefix));
