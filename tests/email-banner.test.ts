@@ -34,7 +34,7 @@ describe("inline banner", () => {
       date: new Date(),
     });
     const parsed = await simpleParser(raw);
-    expect(raw).toContain("cid:rize-banner@foyer");
+    expect(raw).toContain("Content-ID: <rize-banner@foyer>");
     // The parser swaps a resolvable cid: reference for the image itself, which proves the link points at the attached part.
     expect(parsed.html).toContain("data:image/jpeg;base64");
     const image = parsed.attachments.find((a) => a.contentId === "<rize-banner@foyer>");
