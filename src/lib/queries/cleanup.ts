@@ -34,7 +34,7 @@ function candidateFilter() {
       db
         .select({ x: sql`1` })
         .from(activities)
-        .where(and(eq(activities.clientId, clients.id), notInArray(activities.type, ["client_created", "auto_reply_sent", "messages_linked"]))),
+        .where(and(eq(activities.clientId, clients.id), notInArray(activities.type, ["client_created", "auto_reply_sent", "auto_reply_skipped", "messages_linked"]))),
     ),
   );
 }

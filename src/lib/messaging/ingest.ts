@@ -220,17 +220,36 @@ export async function ingestEmail(input: IngestEmailInput): Promise<IngestResult
     // With WhatsApp connected, a Property24 enquiry is answered later (see processPendingProperty24Replies): by WhatsApp if the
     // enquirer also writes there, otherwise by email.
     const alreadyAnswered = property24?.email ? await answeredRecently(inserted.contactAddress, listingKey(property24)) : false;
-    if (!inserted.autoReplyPending && !alreadyAnswered) await evaluateAutoReply({
-      channel: "email",
-      message: inserted,
-      // A client created from this very email is still a new enquiry for "unknown contact" rules.
-      client: autoCreated ? null : client,
-      isNewContact,
-      settings,
-      // Automatic replies go only to clients and Property24 enquirers, never to other unknown senders.
-      skipCooldown: Boolean(property24?.email),
-      safeToReply: !automated && (client !== null || Boolean(property24?.email)) && Date.now() - parsed.sentAt.getTime() < AUTO_REPLY_MAX_AGE_MS,
-    });
+    // Every Property24 enquiry that is not answered leaves a note on the client, with the reason.
+    const noteNotReplied = async (reason: string) => {
+      if (!property24?.email || !client) return;
+      try {
+        await logActivity({
+          clientId: client.id,
+          type: "auto_reply_skipped",
+          title: "Automatic reply not sent",
+          body: `${property24.webRef ? `Enquiry ${property24.webRef}: ` : ""}${reason}`,
+        });
+      } catch (error) {
+        console.error("[ingest] could not record why no reply was sent:", error);
+      }
+    };
+    if (alreadyAnswered) {
+      await noteNotReplied("This person was already sent a reply about the same property in the last 24 hours.");
+    } else if (!inserted.autoReplyPending) {
+      const outcome = await evaluateAutoReply({
+        channel: "email",
+        message: inserted,
+        // A client created from this very email is still a new enquiry for "unknown contact" rules.
+        client: autoCreated ? null : client,
+        isNewContact,
+        settings,
+        // Automatic replies go only to clients and Property24 enquirers, never to other unknown senders.
+        skipCooldown: Boolean(property24?.email),
+        safeToReply: !automated && (client !== null || Boolean(property24?.email)) && Date.now() - parsed.sentAt.getTime() < AUTO_REPLY_MAX_AGE_MS,
+      });
+      if (!outcome.sent) await noteNotReplied(outcome.reason);
+    }
     await dispatchWorkflowEvent({
       trigger: "message.received",
       client,

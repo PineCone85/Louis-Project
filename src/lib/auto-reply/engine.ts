@@ -71,22 +71,32 @@ async function inCooldown(rule: AutoReplyRule, message: Message): Promise<boolea
  * Rules are evaluated in the agent's configured order; the first match wins.
  * Content comes exclusively from the agent's templates.
  */
-export async function evaluateAutoReply(ctx: AutoReplyContext): Promise<void> {
+export type AutoReplyOutcome = { sent: true } | { sent: false; reason: string };
+
+export async function evaluateAutoReply(ctx: AutoReplyContext): Promise<AutoReplyOutcome> {
   const { settings } = ctx;
   const enabled = ctx.channel === "email" ? settings.emailAutoRepliesEnabled : settings.whatsappAutoRepliesEnabled;
-  if (!enabled || !ctx.safeToReply) return;
+  if (!enabled) return { sent: false, reason: `Automatic ${ctx.channel} replies are switched off in Settings.` };
+  if (!ctx.safeToReply) return { sent: false, reason: "The message was not safe to answer automatically (an automated sender, or older than 24 hours)." };
 
   const rules = await db.query.autoReplyRules.findMany({
     where: and(eq(autoReplyRules.channel, ctx.channel), eq(autoReplyRules.enabled, true)),
     orderBy: [asc(autoReplyRules.position), asc(autoReplyRules.createdAt)],
   });
 
+  const notes: string[] = [];
   for (const rule of rules) {
     if (!ruleMatches(rule, ctx)) continue;
-    if (!ctx.skipCooldown && (await inCooldown(rule, ctx.message))) continue;
+    if (!ctx.skipCooldown && (await inCooldown(rule, ctx.message))) {
+      notes.push(`Rule "${rule.name}" matched but is in its cooldown.`);
+      continue;
+    }
 
     const template = await db.query.templates.findFirst({ where: eq(templates.id, rule.templateId) });
-    if (!template) continue;
+    if (!template) {
+      notes.push(`Rule "${rule.name}" matched but its template is missing.`);
+      continue;
+    }
 
     // For a Property24 enquiry, templates can use {{property_link}} and {{property_address}}.
     const property = propertyFromMessage(ctx.message);
@@ -156,9 +166,11 @@ export async function evaluateAutoReply(ctx: AutoReplyContext): Promise<void> {
           metadata: { ruleId: rule.id, templateId: template.id },
         });
       }
+      return { sent: true };
     } catch (error) {
       console.error(`[auto-reply] Rule "${rule.name}" failed:`, error);
+      return { sent: false, reason: `Rule "${rule.name}" matched but sending failed: ${error instanceof Error ? error.message : String(error)}` };
     }
-    return;
   }
+  return { sent: false, reason: notes.length > 0 ? notes.join(" ") : "No enabled automatic reply rule matched this message." };
 }
