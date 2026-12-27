@@ -1,24 +1,35 @@
-import { and, eq, gt } from "drizzle-orm";
+import { and, desc, eq, gt } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { autoReplyLog } from "@/lib/db/schema";
+import { autoReplyLog, messages } from "@/lib/db/schema";
+import { parseProperty24Enquiry, type Property24Enquiry } from "@/lib/email/property24";
+
+/** Identifies the listing a Property24 enquiry is about, so a second unit can be told apart from a duplicate email. */
+export function listingKey(enquiry: Pick<Property24Enquiry, "webRef" | "listingUrl" | "propertyAddress">): string | null {
+  const key = enquiry.webRef ?? enquiry.listingUrl ?? enquiry.propertyAddress;
+  return key ? key.trim().toLowerCase() : null;
+}
 
 /**
- * Switched off for now at Louis's request: people often enquire about different units on the same day, and each
- * enquiry should get its reply. Set to true to answer a Property24 enquirer at most once every 24 hours again.
+ * True when this address has already had an automatic email reply about the same listing in the last 24
+ * hours. A duplicate Property24 email for the same unit is answered once, while an enquiry about a
+ * different unit still gets its own reply.
  */
-export const ONCE_A_DAY_LIMIT_ENABLED = false;
-
-/**
- * True when this address has already had an automatic email reply in the last 24 hours. A Property24
- * enquiry is answered once per person per day, even if Property24 sends more than one email for it or
- * the person enquires about several units.
- */
-export async function answeredRecently(address: string, now = new Date()): Promise<boolean> {
-  if (!ONCE_A_DAY_LIMIT_ENABLED) return false;
+export async function answeredRecently(address: string, key: string | null, now = new Date()): Promise<boolean> {
+  if (!key) return false;
   const since = new Date(now.getTime() - 24 * 60 * 60_000);
-  const recent = await db.query.autoReplyLog.findFirst({
-    columns: { id: true },
-    where: and(eq(autoReplyLog.channel, "email"), eq(autoReplyLog.contactAddress, address), gt(autoReplyLog.sentAt, since)),
+  const recent = await db
+    .select({ fromAddress: messages.fromAddress, subject: messages.subject, bodyText: messages.bodyText, channel: messages.channel })
+    .from(autoReplyLog)
+    .innerJoin(messages, eq(messages.id, autoReplyLog.inboundMessageId))
+    .where(and(eq(autoReplyLog.channel, "email"), eq(autoReplyLog.contactAddress, address), gt(autoReplyLog.sentAt, since)))
+    .orderBy(desc(autoReplyLog.sentAt))
+    .limit(20);
+  return recent.some((row) => {
+    const earlier = parseProperty24Enquiry({
+      from: row.fromAddress ? { name: null, address: row.fromAddress } : null,
+      subject: row.subject ?? "",
+      text: row.bodyText ?? "",
+    });
+    return earlier ? listingKey(earlier) === key : false;
   });
-  return Boolean(recent);
 }
