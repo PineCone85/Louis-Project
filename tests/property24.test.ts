@@ -77,3 +77,29 @@ describe("formatPhoneLocal", () => {
     expect(formatPhoneLocal("")).toBe("");
   });
 });
+
+describe("Property24 enquirer name", () => {
+  it("ignores the Screen Tenant button and link after the name", () => {
+    const text = `Address:
+5 Example Road, Wapadrand
+Web ref:
+P24-100000000
+Enquiry by:
+Test Tenant
+Screen Tenant [https://rentalzone.property24.com/landlord?utm_source=rental_lead_email&utm_medium=email]
+Contact Number:
+082 000 0000 ( WhatsApp Test Tenant )
+Email Address:
+test.tenant@example.com
+Message:
+Hi Louis, I'm interested.`;
+    const e = parseProperty24Enquiry({ from, subject: "Property24 P24-100000000 Contact Request", text });
+    expect(e?.name).toBe("Test Tenant");
+    expect(e?.webRef).toBe("P24-100000000");
+    expect(e?.email).toBe("test.tenant@example.com");
+  });
+  it("copes with the button on the same line as the name", () => {
+    const text = `Enquiry by: Test Tenant Screen Tenant [https://x.test/a]\nContact Number: 082 000 0000\nEmail Address: test.tenant@example.com`;
+    expect(parseProperty24Enquiry({ from, subject: "Property24 P24-1 Contact Request", text })?.name).toBe("Test Tenant");
+  });
+});

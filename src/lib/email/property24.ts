@@ -27,13 +27,24 @@ export function isProperty24Enquiry(parsed: Pick<ParsedEmail, "from" | "subject"
 
 /** Value after a label such as "Enquiry by:", on the same line or the next, up to the next known label. */
 function field(text: string, label: string): string | null {
+  return rawField(text, label)?.replace(/\s+/g, " ").trim() || null;
+}
+
+/** As field(), but keeps the line breaks, so that only the first line can be taken. */
+function rawField(text: string, label: string): string | null {
   const others = LABELS.filter((l) => l !== label).map((l) => l.replace(/\s+/g, "\\s+"));
   const pattern = new RegExp(
     `(?:^|\\n)\\s*${label.replace(/\s+/g, "\\s+")}\\s*:?[ \\t]*\\n?\\s*([\\s\\S]*?)(?=\\n\\s*(?:${others.join("|")})\\s*:?|$)`,
     "i",
   );
-  const value = text.match(pattern)?.[1]?.replace(/\s+/g, " ").trim();
+  const value = text.match(pattern)?.[1]?.trim();
   return value || null;
+}
+
+/** The first non-empty line of a field: Property24 follows the enquirer's name with a "Screen Tenant" button and link. */
+function firstLine(value: string | null): string | null {
+  const line = value?.split("\n").map((l) => l.trim()).find(Boolean);
+  return line?.replace(/\s*\[https?:\/\/[^\]]*\]?.*$/i, "").replace(/\s+Screen Tenant\b.*$/i, "").trim() || null;
 }
 
 /**
@@ -59,12 +70,12 @@ export function parseProperty24Enquiry(parsed: Pick<ParsedEmail, "from" | "subje
   const fromName = parsed.from?.name?.match(/on behalf of\s+'([^']+)'/i)?.[1]?.trim();
 
   return {
-    name: field(text, "Enquiry by") ?? fromName ?? null,
+    name: firstLine(rawField(text, "Enquiry by")) ?? fromName ?? null,
     email,
     phone,
     message,
     propertyAddress: field(text, "Address"),
-    webRef: field(text, "Web ref"),
+    webRef: firstLine(rawField(text, "Web ref")),
     price,
     listingUrl: text.match(/https?:\/\/(?:www\.)?property24\.com\/(?:to-rent|for-sale)\/[^\s<>"')\]]+/i)?.[0]?.replace(/[.,;:]+$/, "") ?? null,
   };
