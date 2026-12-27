@@ -9,7 +9,7 @@ import { buildReferences } from "@/lib/gmail/mime";
 import { logActivity } from "@/lib/messaging/activity";
 import { getSettings } from "@/lib/queries/settings";
 import { getDefaultEmailAccount, getEmailAccount } from "./accounts";
-import { withBannerHtml, withDisclaimerText } from "./banner";
+import { BANNER_INLINE_IMAGE, withBannerHtml, withDisclaimerText } from "./banner";
 import { textToHtml } from "./html";
 
 export type SendEmailInput = {
@@ -52,7 +52,10 @@ export async function sendEmail(input: SendEmailInput): Promise<Message> {
   const fromAddress = account?.emailAddress ?? `${settings.agentName.split(" ")[0].toLowerCase() || "agent"}@demo.local`;
   const html = textToHtml(input.text);
   // Automatic replies carry the Rize banner and legal disclaimer; the copy kept in the CRM stays as written.
-  const outHtml = input.isAutoReply ? withBannerHtml(html) : html;
+  // Gmail and mail-server accounts carry the banner inside the email so it shows without "load images"; Outlook links it.
+  const inlineBanner = Boolean(input.isAutoReply && account && account.provider !== "outlook");
+  const outHtml = input.isAutoReply ? withBannerHtml(html, inlineBanner) : html;
+  const inlineImages = inlineBanner ? [BANNER_INLINE_IMAGE] : undefined;
   const outText = input.isAutoReply ? withDisclaimerText(input.text) : input.text;
 
   // Provider ids (Gmail thread ids, Graph message ids) only mean something inside the mailbox that
@@ -81,6 +84,7 @@ export async function sendEmail(input: SendEmailInput): Promise<Message> {
       subject: input.subject,
       text: outText,
       html: outHtml,
+      inlineImages,
       messageId: `<${randomUUID()}@${domain}>`,
       replyTo: input.replyTo ? { ...input.replyTo, threadId: providerThreadId } : null,
     });
@@ -97,6 +101,7 @@ export async function sendEmail(input: SendEmailInput): Promise<Message> {
       subject: input.subject,
       text: outText,
       html: outHtml,
+      inlineImages,
       messageId: `<${randomUUID()}@${domain}>`,
       replyTo: input.replyTo ? { messageIdHeader: input.replyTo.messageIdHeader, references: input.replyTo.references } : null,
     });

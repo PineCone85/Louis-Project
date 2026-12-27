@@ -150,6 +150,8 @@ export type OutgoingEmail = {
   messageId?: string;
   /** Set when no provider API adds the Date header, as when sending over SMTP. */
   date?: Date;
+  /** Images shown inside the HTML body (referenced as cid:<cid>), so they appear without "load images". */
+  inlineImages?: { cid: string; filename: string; contentType: string; base64: string }[];
 };
 
 function encodeHeaderValue(value: string): string {
@@ -182,23 +184,29 @@ export function buildMimeMessage(email: OutgoingEmail): string {
   if (email.messageId) lines.push(`Message-ID: ${email.messageId}`);
   if (email.inReplyTo) lines.push(`In-Reply-To: ${email.inReplyTo}`);
   if (email.references) lines.push(`References: ${email.references}`);
-  lines.push(
-    "MIME-Version: 1.0",
-    `Content-Type: multipart/alternative; boundary="${boundary}"`,
-    "",
-    `--${boundary}`,
-    'Content-Type: text/plain; charset="UTF-8"',
-    "Content-Transfer-Encoding: base64",
-    "",
-    wrapBase64(email.text),
-    `--${boundary}`,
-    'Content-Type: text/html; charset="UTF-8"',
-    "Content-Transfer-Encoding: base64",
-    "",
-    wrapBase64(html),
-    `--${boundary}--`,
-    "",
-  );
+  const inline = email.inlineImages ?? [];
+  const textPart = ['Content-Type: text/plain; charset="UTF-8"', "Content-Transfer-Encoding: base64", "", wrapBase64(email.text)];
+  const htmlPart = ['Content-Type: text/html; charset="UTF-8"', "Content-Transfer-Encoding: base64", "", wrapBase64(html)];
+  lines.push("MIME-Version: 1.0", `Content-Type: multipart/alternative; boundary="${boundary}"`, "", `--${boundary}`, ...textPart, `--${boundary}`);
+  if (inline.length === 0) {
+    lines.push(...htmlPart);
+  } else {
+    const related = `${boundary}_rel`;
+    lines.push(`Content-Type: multipart/related; boundary="${related}"`, "", `--${related}`, ...htmlPart);
+    for (const image of inline) {
+      lines.push(
+        `--${related}`,
+        `Content-Type: ${image.contentType}; name="${image.filename}"`,
+        "Content-Transfer-Encoding: base64",
+        `Content-ID: <${image.cid}>`,
+        `Content-Disposition: inline; filename="${image.filename}"`,
+        "",
+        image.base64.replace(/(.{76})/g, "$1\r\n"),
+      );
+    }
+    lines.push(`--${related}--`);
+  }
+  lines.push(`--${boundary}--`, "");
   return lines.join("\r\n");
 }
 

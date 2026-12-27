@@ -10,6 +10,7 @@ export type ImapSendInput = {
   subject: string;
   text: string;
   html: string;
+  inlineImages?: { cid: string; filename: string; contentType: string; base64: string }[];
   messageId: string;
   replyTo?: { messageIdHeader: string | null; references: string | null } | null;
 };
@@ -30,6 +31,7 @@ export async function sendViaImapAccount(account: EmailAccount, input: ImapSendI
     subject: input.subject,
     text: input.text,
     html: input.html,
+    inlineImages: input.inlineImages,
     messageId: input.messageId,
     date: new Date(),
     inReplyTo: input.replyTo?.messageIdHeader ?? null,

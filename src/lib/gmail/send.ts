@@ -10,6 +10,7 @@ export type GmailSendInput = {
   subject: string;
   text: string;
   html: string;
+  inlineImages?: { cid: string; filename: string; contentType: string; base64: string }[];
   messageId: string;
   replyTo?: { threadId: string | null; messageIdHeader: string | null; references: string | null } | null;
 };
@@ -25,6 +26,7 @@ export async function sendViaGmail(account: EmailAccount, input: GmailSendInput)
     subject: input.subject,
     text: input.text,
     html: input.html,
+    inlineImages: input.inlineImages,
     messageId: input.messageId,
     inReplyTo: input.replyTo?.messageIdHeader ?? null,
     references: input.replyTo ? buildReferences(input.replyTo.references, input.replyTo.messageIdHeader) : null,
