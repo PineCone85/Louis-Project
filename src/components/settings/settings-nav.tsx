@@ -12,6 +12,7 @@ const ITEMS = [
   { href: "/settings/auto-replies", label: "Automatic replies" },
   { href: "/settings/workflows", label: "Workflows" },
   { href: "/settings/pipeline", label: "Pipeline" },
+  { href: "/settings/cleanup", label: "Cleanup" },
 ];
 
 export function SettingsNav() {
