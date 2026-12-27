@@ -2,6 +2,7 @@
 
 import { useActionState } from "react";
 import { saveProfileAction } from "@/lib/actions/settings";
+import { formatPhoneLocal } from "@/lib/phone";
 import { hoursForDay } from "@/lib/business-hours";
 import type { Settings } from "@/lib/db/schema";
 import type { ActionResult } from "@/lib/validation";
@@ -38,7 +39,7 @@ export function ProfileForm({ settings }: { settings: Settings }) {
             <input id="agencyName" name="agencyName" defaultValue={settings.agencyName} className={input("agencyName")} />
           </Field>
           <Field label="Your phone number" htmlFor="agentPhone" error={errors.agentPhone}>
-            <input id="agentPhone" name="agentPhone" type="tel" defaultValue={settings.agentPhone} className={input("agentPhone")} />
+            <input id="agentPhone" name="agentPhone" type="tel" defaultValue={formatPhoneLocal(settings.agentPhone)} className={input("agentPhone")} />
           </Field>
           <Field label="Email signature" htmlFor="emailSignature" className="md:col-span-2" hint="Appended to emails you send from the CRM, including automatic replies.">
             <textarea id="emailSignature" name="emailSignature" defaultValue={settings.emailSignature} className="textarea" rows={4} />

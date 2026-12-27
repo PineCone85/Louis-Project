@@ -1,3 +1,4 @@
+import { formatPhoneLocal } from "@/lib/phone";
 import type { Client, ClientProperty, Message, Property, Settings } from "@/lib/db/schema";
 import { formatCurrency } from "@/lib/format";
 import { stageLabel, type Stage } from "@/lib/pipeline";
@@ -34,7 +35,7 @@ export function buildContext(event: WorkflowEvent, settings: Settings, stages: S
     "event.trigger": event.trigger,
     "agent.name": settings.agentName,
     "agent.agency": settings.agencyName,
-    "agent.phone": settings.agentPhone,
+    "agent.phone": formatPhoneLocal(settings.agentPhone),
     "matches.count": 0,
   };
   for (const [key, value] of Object.entries(event.extra ?? {})) ctx[`event.${key}`] = value;

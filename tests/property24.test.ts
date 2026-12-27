@@ -69,3 +69,11 @@ describe("Property24 template placeholders", () => {
     expect(out).toBe("Hi Test, see https://www.property24.com/to-rent/wapadrand/pretoria/gauteng/127/100000000 (5 Example Road, Wapadrand)");
   });
 });
+
+describe("formatPhoneLocal", () => {
+  it("shows South African numbers without the +27 prefix", async () => {
+    const { formatPhoneLocal } = await import("@/lib/phone");
+    expect(formatPhoneLocal("+27764022877")).toBe("076 402 2877");
+    expect(formatPhoneLocal("")).toBe("");
+  });
+});

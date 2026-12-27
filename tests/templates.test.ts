@@ -12,7 +12,7 @@ describe("renderTemplate", () => {
       client: { firstName: "Jane", lastName: "Doe" },
       settings,
     });
-    expect(out).toBe("Hi Jane, this is Sam Agent from Foyer Estates (+27821234567). {{unknown}}");
+    expect(out).toBe("Hi Jane, this is Sam Agent from Foyer Estates (082 123 4567). {{unknown}}");
   });
 
   it("falls back for unknown contacts", () => {

@@ -1,3 +1,4 @@
+import { formatPhoneLocal } from "@/lib/phone";
 import type { Client, Settings } from "@/lib/db/schema";
 
 export type RenderContext = {
@@ -27,7 +28,7 @@ export function renderTemplate(template: string, context: RenderContext): string
     full_name: fullName,
     agent_name: context.settings.agentName || "",
     agency_name: context.settings.agencyName || "",
-    agent_phone: context.settings.agentPhone || "",
+    agent_phone: formatPhoneLocal(context.settings.agentPhone),
     property_link: context.property?.link ?? "",
     property_address: context.property?.address ?? "",
   };

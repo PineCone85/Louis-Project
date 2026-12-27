@@ -29,3 +29,11 @@ export function waIdToPhone(waId: string): string {
   const digits = waId.replace(/\D/g, "");
   return `+${digits}`;
 }
+
+/** Formats a number the way it is dialled locally for South African numbers (076 402 2877); others stay international. */
+export function formatPhoneLocal(e164: string | null | undefined): string {
+  if (!e164) return "";
+  const parsed = parsePhoneNumberFromString(e164);
+  if (!parsed) return e164;
+  return parsed.country === "ZA" ? parsed.formatNational() : parsed.formatInternational();
+}
