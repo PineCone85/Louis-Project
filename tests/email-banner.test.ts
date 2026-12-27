@@ -7,7 +7,7 @@ describe("automatic reply banner", () => {
     const html = withBannerHtml("<p>Hello</p>");
     expect(html.startsWith("<p>Hello</p>")).toBe(true);
     expect(html).toContain(EMAIL_BANNER_PATH);
-    expect(html.indexOf("<img")).toBeLessThan(html.indexOf("Disclaimer:"));
+    expect(html.indexOf("<img")).toBeLessThan(html.indexOf("Confidentiality notice:"));
   });
   it("adds the disclaimer to the plain-text version", () => {
     expect(withDisclaimerText("Hello")).toBe(`Hello\n\n${EMAIL_DISCLAIMER}`);
