@@ -228,6 +228,7 @@ export async function ingestEmail(input: IngestEmailInput): Promise<IngestResult
       isNewContact,
       settings,
       // Automatic replies go only to clients and Property24 enquirers, never to other unknown senders.
+      skipCooldown: Boolean(property24?.email),
       safeToReply: !automated && (client !== null || Boolean(property24?.email)) && Date.now() - parsed.sentAt.getTime() < AUTO_REPLY_MAX_AGE_MS,
     });
     await dispatchWorkflowEvent({

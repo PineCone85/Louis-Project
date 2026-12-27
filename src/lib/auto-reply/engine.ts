@@ -14,6 +14,8 @@ export type AutoReplyContext = {
   settings: Settings;
   /** False for automated senders, bounces and other mail that must never receive a reply. */
   safeToReply: boolean;
+  /** Property24 enquiries are kept from repeating by a per-listing check, so the rule's cooldown does not apply to them. */
+  skipCooldown?: boolean;
 };
 
 export function ruleMatches(rule: AutoReplyRule, ctx: Omit<AutoReplyContext, "settings"> & { settings: Settings; now?: Date }): boolean {
@@ -81,7 +83,7 @@ export async function evaluateAutoReply(ctx: AutoReplyContext): Promise<void> {
 
   for (const rule of rules) {
     if (!ruleMatches(rule, ctx)) continue;
-    if (await inCooldown(rule, ctx.message)) continue;
+    if (!ctx.skipCooldown && (await inCooldown(rule, ctx.message))) continue;
 
     const template = await db.query.templates.findFirst({ where: eq(templates.id, rule.templateId) });
     if (!template) continue;

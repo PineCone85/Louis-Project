@@ -85,6 +85,7 @@ export async function processPendingProperty24Replies(now = new Date()): Promise
       isNewContact: (prior?.count ?? 0) === 0,
       settings,
       safeToReply: true,
+      skipCooldown: true,
     });
     viaEmail += 1;
   }
