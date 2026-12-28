@@ -13,11 +13,12 @@ import { normalizeEmail } from "@/lib/email-address";
 import { parseDateTimeLocal } from "@/lib/format";
 import { logActivity } from "@/lib/messaging/activity";
 import { relinkMessagesForClient } from "@/lib/messaging/ingest";
+import { withdrawSuggestionsForClient } from "@/lib/messaging/rental-suggestions";
 import { normalizePhone } from "@/lib/phone";
 import { defaultStageKey, deletableStageKeys, isStageKey, stageLabel, type Stage } from "@/lib/pipeline";
 import { getSettings, stagesFrom } from "@/lib/queries/settings";
 import { dispatchWorkflowEvent } from "@/lib/workflows/engine";
-import { fieldErrorsFrom, formNumber, formOptional, formString, type ActionResult } from "@/lib/validation";
+import { fieldErrorsFrom, formBoolean, formNumber, formOptional, formString, type ActionResult } from "@/lib/validation";
 
 const clientSchema = (stages: Stage[]) =>
   z.object({
@@ -88,6 +89,7 @@ export async function saveClientAction(_prev: ActionResult, formData: FormData):
     alternateEmail,
     phone,
     alternatePhone,
+    noSuggestions: formBoolean(formData, "noSuggestions"),
     nextFollowUpAt,
     updatedAt: new Date(),
   };
@@ -111,6 +113,7 @@ export async function saveClientAction(_prev: ActionResult, formData: FormData):
       });
       await dispatchWorkflowEvent({ trigger: "client.stage_changed", client: updated, extra: { previous_stage: existing.stage } });
     }
+    if (updated.noSuggestions) await withdrawSuggestionsForClient(id);
     await relinkMessagesForClient(updated);
     revalidateClient(id);
     redirect(`/clients/${id}`);

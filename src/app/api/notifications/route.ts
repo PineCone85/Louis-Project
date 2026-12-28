@@ -41,7 +41,7 @@ export async function GET(request: NextRequest) {
   return NextResponse.json({
     unreadNotifications,
     unreadMessages,
-    latest: latest.map((n) => ({ id: n.id, title: n.title, body: n.body, clientId: n.clientId, createdAt: n.createdAt })),
+    latest: latest.map((n) => ({ id: n.id, title: n.title, body: n.body, clientId: n.clientId, type: n.type, createdAt: n.createdAt })),
     email: {
       connected: accounts.length > 0,
       accounts: accounts.map((a) => ({ id: a.id, provider: a.provider, emailAddress: a.emailAddress, lastSyncAt: a.lastSyncAt, error: a.lastSyncError })),

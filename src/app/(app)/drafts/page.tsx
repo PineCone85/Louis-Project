@@ -16,8 +16,8 @@ export default async function DraftsPage() {
         title="Drafts"
         description={
           drafts.length > 0
-            ? `${drafts.length} message${drafts.length === 1 ? "" : "s"} written by your workflows, waiting for you to review and send.`
-            : "Messages your workflows draft with AI appear here for review. Nothing is sent without you."
+            ? `${drafts.length} message${drafts.length === 1 ? "" : "s"} waiting for you to review and send.`
+            : "Emails to people who fit a new rental, and messages your workflows draft, appear here for review. Nothing is sent without you."
         }
         actions={
           drafts.length > 1 ? (
@@ -36,7 +36,7 @@ export default async function DraftsPage() {
               title="No drafts waiting"
               description={
                 <>
-                  Set up a workflow with an <span className="font-medium text-ink">AI: draft a message</span> action under{" "}
+                  When you add a rental that fits someone in &ldquo;Did not rent&rdquo;, an email to them appears here. You can also set up a workflow with an <span className="font-medium text-ink">AI: draft a message</span> action under{" "}
                   <Link href="/settings/workflows" className="font-medium text-ink hover:underline">
                     Settings › Workflows
                   </Link>

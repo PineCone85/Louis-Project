@@ -27,6 +27,7 @@ function client(overrides: Partial<Client> = {}): Client {
     budgetMax: 3_200_000,
     preferredAreas: "Sea Point, Green Point",
     requirements: "2 bedrooms, secure parking, sea view",
+    noSuggestions: false,
     notes: null,
     nextFollowUpAt: null,
     lastContactAt: new Date(Date.now() - 10 * 86_400_000),
