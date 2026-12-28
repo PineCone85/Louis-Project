@@ -3,7 +3,7 @@ import { db } from "@/lib/db";
 import { autoReplyLog, autoReplyRules, templates, type AutoReplyRule, type Client, type Message, type Settings } from "@/lib/db/schema";
 import { isWithinBusinessHours, isWithinWeeklyWindow } from "@/lib/business-hours";
 import { logActivity } from "@/lib/messaging/activity";
-import { moveToContactedAfterReply } from "@/lib/messaging/stage-after-reply";
+import { moveToContactedAfterReply } from "@/lib/messaging/enquiry-stages";
 import { propertyFromMessage } from "@/lib/email/property24";
 import { renderTemplate, withSignature } from "./render";
 

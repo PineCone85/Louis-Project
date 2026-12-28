@@ -88,6 +88,14 @@ export function contactedStageKey(stages: Stage[]): string | null {
   return stage?.key ?? null;
 }
 
+/** True for a "Did not rent" stage, by key or label. Someone there who enquires again goes back into the pipeline. */
+export function isDidNotRentStage(stages: Stage[], key: string): boolean {
+  const pattern = /^(did not|didn'?t|not) rent(ed)?$/;
+  const plain = (value: string) => value.toLowerCase().replace(/\u2019/g, "'").replace(/[_\s-]+/g, " ").trim();
+  const stage = stages.find((s) => s.key === key);
+  return stage !== undefined && (pattern.test(plain(stage.key)) || pattern.test(plain(stage.label)));
+}
+
 /** The stage new clients start in: the first one in the list. */
 export function defaultStageKey(stages: Stage[]): string {
   return stages[0]?.key ?? DEFAULT_STAGES[0].key;

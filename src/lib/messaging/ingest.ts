@@ -12,6 +12,7 @@ import { evaluateAutoReply } from "@/lib/auto-reply/engine";
 import { whatsAppAvailable } from "@/lib/whatsapp/accounts";
 import { dispatchWorkflowEvent } from "@/lib/workflows/engine";
 import { answeredRecently, listingKey } from "./auto-reply-guard";
+import { reopenAfterNewEnquiry } from "./enquiry-stages";
 import { findClientByEmail, findClientByPhone } from "./matching";
 import { createNotification } from "./notifications";
 import { logActivity } from "./activity";
@@ -220,6 +221,14 @@ export async function ingestEmail(input: IngestEmailInput): Promise<IngestResult
     // With WhatsApp connected, a Property24 enquiry is answered later (see processPendingProperty24Replies): by WhatsApp if the
     // enquirer also writes there, otherwise by email.
     const alreadyAnswered = property24?.email ? await answeredRecently(inserted.contactAddress, listingKey(property24)) : false;
+    // A second email about a listing answered in the last 24 hours is a duplicate, not a new enquiry.
+    if (client && !autoCreated && property24?.email && !alreadyAnswered) {
+      try {
+        client = await reopenAfterNewEnquiry(client, inserted, property24, settings);
+      } catch (error) {
+        console.error("[ingest] could not reopen a client who enquired again:", error);
+      }
+    }
     // Every Property24 enquiry that is not answered leaves a note on the client, with the reason.
     const noteNotReplied = async (reason: string) => {
       if (!property24?.email || !client) return;
