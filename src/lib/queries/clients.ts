@@ -17,8 +17,10 @@ export type ClientListFilters = {
   sort?: "recent" | "name" | "stage" | "created";
 };
 
-const unreadCountSql = sql<number>`(select count(*)::int from messages m where m.client_id = ${clients.id} and m.direction = 'inbound' and m.read_at is null)`;
-const propertyCountSql = sql<number>`(select count(*)::int from client_properties cp where cp.client_id = ${clients.id})`;
+// "clients"."id" is spelled out: in a select list Drizzle writes ${clients.id} as a bare "id", which inside the
+// subquery means messages.id, so nothing is ever counted.
+const unreadCountSql = sql<number>`(select count(*)::int from messages m where m.client_id = "clients"."id" and m.direction = 'inbound' and m.read_at is null)`;
+const propertyCountSql = sql<number>`(select count(*)::int from client_properties cp where cp.client_id = "clients"."id")`;
 
 export async function listClients(filters: ClientListFilters = {}): Promise<ClientListItem[]> {
   const conditions = [];
