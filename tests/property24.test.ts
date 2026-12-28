@@ -137,4 +137,13 @@ describe("adding a property from an enquiry", () => {
     expect(isEnquiredProperty(enquiry, { reference: "P24-100000001", listingUrl: null })).toBe(false);
     expect(isEnquiredProperty(enquiry, { reference: null, listingUrl: null })).toBe(false);
   });
+
+  it("matches an enquiry to a client by email address or phone number", async () => {
+    const { isEnquiryFrom } = await import("@/lib/email/property24");
+    const nobody = { email: null, alternateEmail: null, phone: null, alternatePhone: null };
+    expect(isEnquiryFrom(enquiry, { ...nobody, alternateEmail: "Test.Tenant@example.com" })).toBe(true);
+    expect(isEnquiryFrom(enquiry, { ...nobody, phone: "082 000 0000" })).toBe(true);
+    expect(isEnquiryFrom(enquiry, { ...nobody, email: "someone@example.com" })).toBe(false);
+    expect(isEnquiryFrom({ email: null, phone: null }, nobody)).toBe(false);
+  });
 });

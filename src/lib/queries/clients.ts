@@ -111,6 +111,32 @@ export async function getClientMessages(clientId: string, limit = 300) {
   });
 }
 
+/**
+ * Property24 enquiries that carry the client's email address or phone number but are not filed under the client,
+ * such as ones from before Foyer read these emails, or ones without an email address.
+ */
+export async function getUnfiledProperty24Messages(client: Client) {
+  const emails = [client.email, client.alternateEmail].filter((v): v is string => Boolean(v));
+  // The last nine digits are the same in the local and the international format.
+  const phones = [client.phone, client.alternatePhone].map((v) => v?.replace(/\D/g, "").slice(-9) ?? "").filter((v) => v.length === 9);
+  const matches = [
+    ...emails.map((email) => sql`position(${email.toLowerCase()} in lower(${messages.bodyText})) > 0`),
+    ...phones.map((digits) => sql`position(${digits} in regexp_replace(${messages.bodyText}, '[^0-9]', '', 'g')) > 0`),
+  ];
+  if (matches.length === 0) return [];
+  return db.query.messages.findMany({
+    where: and(
+      eq(messages.channel, "email"),
+      eq(messages.direction, "inbound"),
+      ilike(messages.fromAddress, "%property24.com"),
+      sql`${messages.clientId} is distinct from ${client.id}`,
+      or(...matches),
+    ),
+    orderBy: [desc(messages.sentAt)],
+    limit: 50,
+  });
+}
+
 export async function getClientUnreadCount(clientId: string): Promise<number> {
   const [row] = await db
     .select({ count: sql<number>`count(*)::int` })

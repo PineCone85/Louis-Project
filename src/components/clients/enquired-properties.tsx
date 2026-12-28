@@ -41,7 +41,7 @@ function EnquiredPropertyRow({ clientId, clientName, item }: { clientId: string;
 export function EnquiredProperties({ clientId, clientName, items }: { clientId: string; clientName: string; items: EnquiredProperty[] }) {
   if (items.length === 0) return null;
   return (
-    <div className="border-t border-line bg-canvas">
+    <div className="bg-canvas">
       <p className="px-5 pt-3 text-[12px] text-ink-muted">Enquired about on Property24. Link the one they are renting.</p>
       <ul className="divide-y divide-line">
         {items.map((item) => (

@@ -136,7 +136,13 @@ export function PipelineBoard({ clients, currency, defaultShowClosed = false, hi
                       </p>
                       {linkedProperties ? (
                         <div className="mt-2 empty:hidden">
-                          <LinkedProperties items={linkedProperties[client.id] ?? []} max={3} empty={columns ? "No property linked" : undefined} />
+                          <LinkedProperties items={linkedProperties[client.id] ?? []} max={3} empty={
+                              columns ? (
+                                <Link href={`/clients/${client.id}#link-property`} className="hover:text-ink hover:underline">
+                                  No property linked. Add one
+                                </Link>
+                              ) : undefined
+                            } />
                         </div>
                       ) : null}
                       <div className="mt-2 flex items-center justify-between gap-2 text-[11px] text-ink-faint">

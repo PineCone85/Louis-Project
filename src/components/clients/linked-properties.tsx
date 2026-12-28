@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { House } from "lucide-react";
+import type { ReactNode } from "react";
 import type { LinkedProperty } from "@/lib/queries/clients";
 
 /** The properties a tenant or owner is linked to, for cards, table cells and the details panel. */
-export function LinkedProperties({ items, max = items.length, empty }: { items: LinkedProperty[]; max?: number; empty?: string }) {
+export function LinkedProperties({ items, max = items.length, empty }: { items: LinkedProperty[]; max?: number; empty?: ReactNode }) {
   if (items.length === 0) return empty ? <p className="text-[12px] text-ink-faint">{empty}</p> : null;
   const hidden = items.length - max;
   return (

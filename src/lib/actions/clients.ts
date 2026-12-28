@@ -8,7 +8,7 @@ import { requireSession } from "@/lib/auth/session";
 import { CLIENT_PROPERTY_STATUSES, CLIENT_TYPES, ACTIVITY_TYPES } from "@/lib/constants";
 import { db } from "@/lib/db";
 import { activities, clientProperties, clients, messages, properties } from "@/lib/db/schema";
-import { isEnquiredProperty, parseProperty24Enquiry, propertyValuesFromEnquiry } from "@/lib/email/property24";
+import { isEnquiredProperty, isEnquiryFrom, parseProperty24Enquiry, propertyValuesFromEnquiry } from "@/lib/email/property24";
 import { normalizeEmail } from "@/lib/email-address";
 import { parseDateTimeLocal } from "@/lib/format";
 import { logActivity } from "@/lib/messaging/activity";
@@ -266,12 +266,12 @@ export async function linkEnquiredPropertyAction(clientId: string, messageId: st
   if (!z.string().uuid().safeParse(clientId).success || !z.string().uuid().safeParse(messageId).success) return { ok: false, error: "Enquiry not found" };
   const [client, message] = await Promise.all([
     db.query.clients.findFirst({ where: eq(clients.id, clientId) }),
-    db.query.messages.findFirst({ where: and(eq(messages.id, messageId), eq(messages.clientId, clientId), eq(messages.direction, "inbound"), eq(messages.channel, "email")) }),
+    db.query.messages.findFirst({ where: and(eq(messages.id, messageId), eq(messages.direction, "inbound"), eq(messages.channel, "email")) }),
   ]);
   const enquiry = message
     ? parseProperty24Enquiry({ from: message.fromAddress ? { name: null, address: message.fromAddress } : null, subject: message.subject ?? "", text: message.bodyText ?? "" })
     : null;
-  if (!client || !enquiry) return { ok: false, error: "Enquiry not found" };
+  if (!client || !message || !enquiry || (message.clientId !== clientId && !isEnquiryFrom(enquiry, client))) return { ok: false, error: "Enquiry not found" };
 
   const values = propertyValuesFromEnquiry(enquiry);
   const rental = values.listingType === "rental";
