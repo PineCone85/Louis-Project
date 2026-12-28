@@ -1,6 +1,6 @@
-import { and, desc, eq, ilike, inArray, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, ilike, inArray, isNotNull, isNull, ne, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { clientProperties, clients, messageDrafts, messages, type Client, type Message, type Property } from "@/lib/db/schema";
+import { clientProperties, clients, messageDrafts, messages, properties, type Client, type Message, type Property, type Settings } from "@/lib/db/schema";
 import { isEnquiredProperty, isEnquiryFrom, parseProperty24Enquiry } from "@/lib/email/property24";
 import { fullName } from "@/lib/format";
 import { isDidNotRentStage, stageKeys } from "@/lib/pipeline";
@@ -8,7 +8,7 @@ import { getUnfiledProperty24Messages } from "@/lib/queries/clients";
 import { getSettings, stagesFrom } from "@/lib/queries/settings";
 import { logActivity } from "./activity";
 import { createNotification } from "./notifications";
-import { bestRentalMatch, isAvailableRental, suggestionEmail, type PastEnquiry, type RentalMatch } from "./rental-match";
+import { bestRentalMatch, isAvailableRental, missingForMatching, suggestionEmail, type PastEnquiry, type RentalMatch } from "./rental-match";
 
 /** Written by Foyer, but withdrawn before the agent handled it. Unlike "sent" and "dismissed", it does not stop a later suggestion. */
 const WITHDRAWN = "withdrawn";
@@ -29,17 +29,15 @@ function enquiriesIn(rows: Message[], client: Client): PastEnquiry[] {
   return result;
 }
 
-type Found = { client: Client; email: string; match: RentalMatch };
+type Person = { client: Client; enquiries: PastEnquiry[] };
 
-/** The people in "Did not rent" whom the property fits, one per email address. */
-async function findPastEnquirers(property: Property): Promise<Found[]> {
-  const settings = await getSettings();
+/** Everyone in "Did not rent" with their Property24 enquiries, latest first. Includes people who asked not to be written to. */
+async function loadPeople(settings: Settings): Promise<Person[]> {
   const stages = stagesFrom(settings);
   const keys = stageKeys(stages).filter((key) => isDidNotRentStage(stages, key));
-  if (keys.length === 0 || !isAvailableRental(property)) return [];
-
+  if (keys.length === 0) return [];
   const people = await db.query.clients.findMany({
-    where: and(inArray(clients.stage, keys), isNull(clients.archivedAt), eq(clients.noSuggestions, false)),
+    where: and(inArray(clients.stage, keys), isNull(clients.archivedAt)),
     orderBy: [desc(clients.stageChangedAt)],
   });
   if (people.length === 0) return [];
@@ -51,33 +49,46 @@ async function findPastEnquirers(property: Property): Promise<Found[]> {
       ilike(messages.fromAddress, "%property24.com"),
     ),
   });
-  const linked = await db.select({ clientId: clientProperties.clientId }).from(clientProperties).where(eq(clientProperties.propertyId, property.id));
-
-  const found: Found[] = [];
+  const result: Person[] = [];
   for (const client of people) {
-    const email = client.email ?? client.alternateEmail;
-    if (!email || linked.some((link) => link.clientId === client.id) || found.some((item) => item.email.toLowerCase() === email.toLowerCase())) continue;
     let enquiries = enquiriesIn(filed.filter((row) => row.clientId === client.id), client);
     if (enquiries.length === 0) enquiries = enquiriesIn(await getUnfiledProperty24Messages(client), client);
-    // They already know this listing.
-    if (enquiries.some(({ enquiry }) => isEnquiredProperty(enquiry, property))) continue;
-    const match = bestRentalMatch(property, client, enquiries, settings.currency);
-    if (match) found.push({ client, email, match });
+    result.push({ client, enquiries: enquiries.sort((a, b) => b.sentAt.getTime() - a.sentAt.getTime()) });
   }
-  return found;
+  return result;
 }
 
-/**
- * Finds the people who did not rent and whom this property fits, and writes each of them an email that waits on
- * the Drafts page. Nothing is sent from here. Runs whenever a property is saved: waiting drafts follow the
- * property's current details, or are withdrawn when it no longer fits, and nobody who was already
- * written to, or whose draft was dismissed, gets the same property again.
- */
-export async function suggestToPastEnquirers(property: Property): Promise<void> {
-  const settings = await getSettings();
-  const found = await findPastEnquirers(property);
+type Link = { clientId: string; propertyId: string };
 
-  const added = await db.transaction(async (tx) => {
+async function loadLinks(propertyIds: string[]): Promise<Link[]> {
+  if (propertyIds.length === 0) return [];
+  return db
+    .select({ clientId: clientProperties.clientId, propertyId: clientProperties.propertyId })
+    .from(clientProperties)
+    .where(inArray(clientProperties.propertyId, propertyIds));
+}
+
+/** How the property fits the person, or null when it does not or when they already know it. */
+function matchFor(property: Property, { client, enquiries }: Person, links: Link[], settings: Settings): RentalMatch | null {
+  if (links.some((link) => link.clientId === client.id && link.propertyId === property.id)) return null;
+  if (enquiries.some(({ enquiry }) => isEnquiredProperty(enquiry, property))) return null;
+  return bestRentalMatch(property, client, enquiries, settings.currency);
+}
+
+const emailOf = (client: Client) => client.email ?? client.alternateEmail;
+
+/** Brings the waiting emails about one property in line with the people it fits. Returns the names of people newly added. */
+async function saveSuggestions(property: Property, people: Person[], links: Link[], settings: Settings): Promise<string[]> {
+  const found: Array<{ client: Client; email: string; match: RentalMatch }> = [];
+  for (const person of people) {
+    const email = emailOf(person.client);
+    // One email per address, even when someone was added twice.
+    if (!email || person.client.noSuggestions || found.some((item) => item.email.toLowerCase() === email.toLowerCase())) continue;
+    const match = matchFor(property, person, links, settings);
+    if (match) found.push({ client: person.client, email, match });
+  }
+
+  return db.transaction(async (tx) => {
     // Two saves of the same property at once must not both write a draft.
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`suggest:${property.id}`}))`);
     const earlier = await tx.select().from(messageDrafts).where(eq(messageDrafts.propertyId, property.id));
@@ -111,6 +122,18 @@ export async function suggestToPastEnquirers(property: Property): Promise<void> 
     }
     return names;
   });
+}
+
+/**
+ * Finds the people who did not rent and whom this property fits, and writes each of them an email that waits on
+ * the Drafts page. Nothing is sent from here. Runs whenever a property is saved: waiting drafts follow the
+ * property's current details, or are withdrawn when it no longer fits, and nobody who was already
+ * written to, or whose draft was dismissed, gets the same property again.
+ */
+export async function suggestToPastEnquirers(property: Property): Promise<void> {
+  const settings = await getSettings();
+  const people = isAvailableRental(property) ? await loadPeople(settings) : [];
+  const added = await saveSuggestions(property, people, await loadLinks([property.id]), settings);
 
   if (added.length > 0) {
     await createNotification({
@@ -119,6 +142,58 @@ export async function suggestToPastEnquirers(property: Property): Promise<void> 
       body: `${added.length > 1 ? `${added.slice(0, 4).join(", ")}${added.length > 4 ? ` and ${added.length - 4} more` : ""}. ` : ""}Open Drafts to check and send the email.`,
     });
   }
+}
+
+export type MatchedRental = {
+  property: Property;
+  reasons: string[];
+  /** The email about this property: waiting in Drafts, sent, dismissed, or null when there is none. */
+  draft: { id: string; status: string } | null;
+};
+export type MatchedPerson = { client: Client; latest: PastEnquiry | null; rentals: MatchedRental[] };
+
+/**
+ * Everyone who did not rent with the available rentals that fit them, for the Matches page. Also writes the emails
+ * that are still missing, so that rentals added earlier and people who moved to "Did not rent" later are covered
+ * without saving anything again. No notification: the agent is looking at the result.
+ */
+export async function matchesOverview(): Promise<{ people: MatchedPerson[]; incomplete: Property[]; rentalCount: number; added: number }> {
+  const settings = await getSettings();
+  const [people, rentals] = await Promise.all([
+    loadPeople(settings),
+    db.query.properties.findMany({ where: and(eq(properties.listingType, "rental"), eq(properties.status, "available")), orderBy: [desc(properties.createdAt)] }),
+  ]);
+  const ids = rentals.map((property) => property.id);
+  const links = await loadLinks(ids);
+  let added = 0;
+  for (const property of rentals) added += (await saveSuggestions(property, people, links, settings)).length;
+
+  const drafts =
+    ids.length === 0
+      ? []
+      : await db
+          .select({ id: messageDrafts.id, status: messageDrafts.status, clientId: messageDrafts.clientId, propertyId: messageDrafts.propertyId, contactAddress: messageDrafts.contactAddress })
+          .from(messageDrafts)
+          .where(and(inArray(messageDrafts.propertyId, ids), ne(messageDrafts.status, WITHDRAWN)))
+          .orderBy(desc(messageDrafts.createdAt));
+  const matched = people.map((person) => ({
+    client: person.client,
+    latest: person.enquiries[0] ?? null,
+    rentals: rentals.flatMap((property) => {
+      const match = matchFor(property, person, links, settings);
+      if (!match) return [];
+      const email = emailOf(person.client)?.toLowerCase();
+      const draft = drafts.find((d) => d.propertyId === property.id && (d.clientId === person.client.id || d.contactAddress.toLowerCase() === email));
+      return [{ property, reasons: match.reasons, draft: draft ? { id: draft.id, status: draft.status } : null }];
+    }),
+  }));
+  return {
+    // People with a match first; within each group, the latest to not rent first.
+    people: [...matched.filter((person) => person.rentals.length > 0), ...matched.filter((person) => person.rentals.length === 0)],
+    incomplete: rentals.filter((property) => missingForMatching(property).length > 0),
+    rentalCount: rentals.length,
+    added,
+  };
 }
 
 /** Withdraws the emails still waiting about a property that is let or deleted. */

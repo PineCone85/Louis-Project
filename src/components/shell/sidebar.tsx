@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Building2, Inbox, KanbanSquare, LayoutDashboard, Settings, Sparkles, Users } from "lucide-react";
+import { Building2, Handshake, Inbox, KanbanSquare, LayoutDashboard, Settings, Sparkles, Users } from "lucide-react";
 import { APP_NAME } from "@/lib/constants";
 import { providerLabel } from "@/lib/email/types";
 import { cx } from "@/components/ui/primitives";
@@ -15,6 +15,7 @@ const NAV: Array<{ href: string; label: string; icon: typeof Inbox; exact?: bool
   { href: "/clients", label: "Clients", icon: Users },
   { href: "/pipeline", label: "Pipeline", icon: KanbanSquare },
   { href: "/properties", label: "Properties", icon: Building2 },
+  { href: "/matches", label: "Matches", icon: Handshake },
   { href: "/settings", label: "Settings", icon: Settings },
 ];
 
