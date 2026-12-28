@@ -2,10 +2,11 @@ import Link from "next/link";
 import { isPast } from "date-fns";
 import { Columns3, List, Plus, Search } from "lucide-react";
 import { tenantOwnerStageKeys } from "@/lib/pipeline";
-import { listClients } from "@/lib/queries/clients";
+import { linkedPropertiesByClient, listClients } from "@/lib/queries/clients";
 import { getSettings, stagesFrom } from "@/lib/queries/settings";
 import { formatCurrency, formatSmartDate, fullName, formatDate } from "@/lib/format";
 import { formatPhone } from "@/lib/phone";
+import { LinkedProperties } from "@/components/clients/linked-properties";
 import { PipelineBoard } from "@/components/pipeline/board";
 import { LinkRow } from "@/components/ui/link-row";
 import { Avatar, EmptyState, PageBody, PageHeader, StageChip, cx } from "@/components/ui/primitives";
@@ -34,6 +35,8 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
     sort,
   });
   const filtered = params.archived === "1" ? clients.filter((c) => c.archivedAt) : clients;
+
+  const linkedProperties = await linkedPropertiesByClient(filtered.map((c) => c.id));
 
   const view = params.view === "list" ? "list" : "board";
   const hasFilters = Boolean(params.q || params.stage || params.attention || params.followups || params.archived);
@@ -149,6 +152,7 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
             currency={settings.currency}
             defaultShowClosed={filtered.some((c) => closedStages.has(c.stage))}
             hideEmpty={hasFilters}
+            linkedProperties={linkedProperties}
           />
         ) : (
           <div className="panel overflow-x-auto">
@@ -159,7 +163,7 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
                   <th>Stage</th>
                   <th>Contact</th>
                   <th>Budget</th>
-                  <th className="text-right">Properties</th>
+                  <th>Property</th>
                   <th>Last contact</th>
                   <th>Follow-up</th>
                 </tr>
@@ -193,7 +197,9 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
                           ? `${client.budgetMin ? formatCurrency(client.budgetMin, settings.currency) : "Up to"}${client.budgetMax ? ` – ${formatCurrency(client.budgetMax, settings.currency)}` : "+"}`
                           : "—"}
                       </td>
-                      <td className="text-right tabular-nums text-ink-muted">{client.propertyCount}</td>
+                      <td>
+                        <LinkedProperties items={linkedProperties[client.id] ?? []} max={3} empty="—" />
+                      </td>
                       <td className="whitespace-nowrap text-ink-muted">{client.lastContactAt ? formatSmartDate(client.lastContactAt, settings.timezone) : "—"}</td>
                       <td className={cx("whitespace-nowrap", overdue ? "font-medium text-danger" : "text-ink-muted")}>
                         {client.nextFollowUpAt ? formatDate(client.nextFollowUpAt, settings.timezone) : "—"}
