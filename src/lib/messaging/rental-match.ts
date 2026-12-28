@@ -4,7 +4,7 @@ import { requiredBedrooms } from "@/lib/workflows/matching";
 import type { Client, Property } from "@/lib/db/schema";
 
 /** A new rental may cost this much more than the one the person enquired about. */
-export const RENT_TOLERANCE = 0.1;
+export const RENT_TOLERANCE = 0.04;
 
 export type PastEnquiry = { enquiry: Property24Enquiry; sentAt: Date };
 
@@ -47,7 +47,7 @@ export function isAvailableRental(property: Pick<Property, "listingType" | "stat
 }
 
 /**
- * Whether a rental fits what someone was looking for: the same area, at most 10% more rent, and at least as many
+ * Whether a rental fits what someone was looking for: the same area, at most 4% more rent, and at least as many
  * bedrooms. The wishes come from one of their enquiries, but a budget, preferred areas or bedrooms the agent
  * filled in on the client count instead. Area and rent must be known; unknown bedrooms only raise a caution.
  */
