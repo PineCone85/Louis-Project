@@ -1,6 +1,6 @@
 "use server";
 
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -14,7 +14,7 @@ import { parseDateTimeLocal } from "@/lib/format";
 import { logActivity } from "@/lib/messaging/activity";
 import { relinkMessagesForClient } from "@/lib/messaging/ingest";
 import { normalizePhone } from "@/lib/phone";
-import { defaultStageKey, isStageKey, stageLabel, type Stage } from "@/lib/pipeline";
+import { defaultStageKey, deletableStageKeys, isStageKey, stageLabel, type Stage } from "@/lib/pipeline";
 import { getSettings, stagesFrom } from "@/lib/queries/settings";
 import { dispatchWorkflowEvent } from "@/lib/workflows/engine";
 import { fieldErrorsFrom, formNumber, formOptional, formString, type ActionResult } from "@/lib/validation";
@@ -183,6 +183,28 @@ export async function deleteClientAction(clientId: string): Promise<void> {
   await db.delete(clients).where(eq(clients.id, clientId));
   revalidateClient();
   redirect("/clients");
+}
+
+/** Deletes someone from the pipeline board, only while they are still in Prospect or Contacted. Their emails stay in the inbox. */
+export async function deleteEnquirerAction(clientId: string): Promise<ActionResult> {
+  await requireSession();
+  if (!z.string().uuid().safeParse(clientId).success) return { ok: false, error: "Client not found" };
+  const stages = stagesFrom(await getSettings());
+  const deleted = await db.transaction(async (tx) => {
+    const rows = await tx
+      .select({ id: clients.id })
+      .from(clients)
+      .where(and(eq(clients.id, clientId), inArray(clients.stage, deletableStageKeys(stages))))
+      .for("update");
+    if (rows.length === 0) return false;
+    // An enquiry still waiting for its automatic reply must not be answered after the person is deleted.
+    await tx.update(messages).set({ autoReplyPending: false }).where(and(eq(messages.clientId, clientId), eq(messages.autoReplyPending, true)));
+    await tx.delete(clients).where(eq(clients.id, clientId));
+    return true;
+  });
+  revalidateClient(clientId);
+  if (!deleted) return { ok: false, error: "Not deleted. This person is no longer in Prospect or Contacted." };
+  return { ok: true };
 }
 
 const activitySchema = z.object({
