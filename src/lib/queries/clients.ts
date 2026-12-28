@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, ilike, inArray, isNull, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, ilike, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { activities, clientProperties, clients, messages, properties, type Client } from "@/lib/db/schema";
 import { stageKeys } from "@/lib/pipeline";
@@ -77,6 +77,22 @@ export async function getClientProperties(clientId: string): Promise<ClientPrope
     .where(eq(clientProperties.clientId, clientId))
     .orderBy(desc(clientProperties.updatedAt));
   return rows;
+}
+
+export type LinkedProperty = Pick<typeof properties.$inferSelect, "id" | "title" | "address" | "suburb">;
+
+/** The properties each client is linked to, latest first, leaving out the ones marked "not interested". */
+export async function linkedPropertiesByClient(clientIds: string[]): Promise<Record<string, LinkedProperty[]>> {
+  if (clientIds.length === 0) return {};
+  const rows = await db
+    .select({ clientId: clientProperties.clientId, id: properties.id, title: properties.title, address: properties.address, suburb: properties.suburb })
+    .from(clientProperties)
+    .innerJoin(properties, eq(clientProperties.propertyId, properties.id))
+    .where(and(inArray(clientProperties.clientId, clientIds), ne(clientProperties.status, "not_interested")))
+    .orderBy(desc(clientProperties.updatedAt));
+  const result: Record<string, LinkedProperty[]> = {};
+  for (const { clientId, ...property } of rows) (result[clientId] ??= []).push(property);
+  return result;
 }
 
 export async function getClientActivities(clientId: string, limit = 100) {

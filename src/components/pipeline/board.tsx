@@ -6,7 +6,8 @@ import { useMemo, useState, useTransition } from "react";
 import { changeStageAction } from "@/lib/actions/clients";
 import { daysSince, formatCurrency, fullName } from "@/lib/format";
 import { useStages } from "@/components/pipeline/stages-provider";
-import type { PipelineClient } from "@/lib/queries/clients";
+import type { LinkedProperty, PipelineClient } from "@/lib/queries/clients";
+import { LinkedProperties } from "@/components/clients/linked-properties";
 import { cx } from "@/components/ui/primitives";
 
 type Props = {
@@ -18,9 +19,11 @@ type Props = {
   hideEmpty?: boolean;
   /** Show only these stages as columns, including closed ones. */
   columns?: string[];
+  /** Name each client's linked properties on the card, by client id, instead of only counting them. */
+  linkedProperties?: Record<string, LinkedProperty[]>;
 };
 
-export function PipelineBoard({ clients, currency, defaultShowClosed = false, hideEmpty = false, columns }: Props) {
+export function PipelineBoard({ clients, currency, defaultShowClosed = false, hideEmpty = false, columns, linkedProperties }: Props) {
   const router = useRouter();
   const stages = useStages();
   const [items, setItems] = useState(clients);
@@ -131,10 +134,15 @@ export function PipelineBoard({ clients, currency, defaultShowClosed = false, hi
                       <p className="mt-0.5 text-[12px] text-ink-muted">
                         {client.budgetMax ? `Up to ${formatCurrency(client.budgetMax, currency)}` : client.preferredAreas ? client.preferredAreas : <span className="capitalize">{client.clientType}</span>}
                       </p>
+                      {linkedProperties ? (
+                        <div className="mt-2 empty:hidden">
+                          <LinkedProperties items={linkedProperties[client.id] ?? []} max={3} empty={columns ? "No property linked" : undefined} />
+                        </div>
+                      ) : null}
                       <div className="mt-2 flex items-center justify-between gap-2 text-[11px] text-ink-faint">
                         <span>
                           {days === 0 ? "Today" : `${days} day${days === 1 ? "" : "s"}`} in stage
-                          {client.propertyCount > 0 ? ` · ${client.propertyCount} propert${client.propertyCount === 1 ? "y" : "ies"}` : ""}
+                          {!linkedProperties && client.propertyCount > 0 ? ` · ${client.propertyCount} propert${client.propertyCount === 1 ? "y" : "ies"}` : ""}
                         </span>
                         <select
                           aria-label={`Move ${fullName(client)}`}

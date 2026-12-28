@@ -18,6 +18,7 @@ import { whatsAppAvailable, whatsAppSenderOptions } from "@/lib/whatsapp/account
 import { getWhatsAppWindow } from "@/lib/whatsapp/send";
 import { ActivityForm } from "@/components/clients/activity-form";
 import { FollowUpForm } from "@/components/clients/follow-up-form";
+import { LinkedProperties } from "@/components/clients/linked-properties";
 import { PropertyLinks } from "@/components/clients/property-links";
 import { RefreshCounts } from "@/components/clients/refresh-counts";
 import { StageSelect } from "@/components/clients/stage-select";
@@ -41,6 +42,7 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
     listTemplates(),
     listPropertiesBrief(),
   ]);
+  const currentProperties = linkedProperties.filter((item) => item.link.status !== "not_interested").map((item) => item.property);
   const phones = [client.phone, client.alternatePhone].filter((v): v is string => Boolean(v));
   const emails = [client.email, client.alternateEmail].filter((v): v is string => Boolean(v));
   const whatsappWindow = phones.length > 0 ? await getWhatsAppWindow(phones[0]) : null;
@@ -114,6 +116,10 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
             <Panel title="Details">
               <DescriptionList
                 items={[
+                  {
+                    label: currentProperties.length > 1 ? "Linked properties" : "Linked property",
+                    value: <LinkedProperties items={currentProperties} empty="No property linked" />,
+                  },
                   { label: "Email", value: client.email ? <a href={`mailto:${client.email}`} className="hover:underline">{client.email}</a> : null },
                   { label: "Alternate email", value: client.alternateEmail },
                   { label: "Mobile", value: client.phone ? <a href={`tel:${client.phone}`} className="hover:underline">{formatPhone(client.phone)}</a> : null },
