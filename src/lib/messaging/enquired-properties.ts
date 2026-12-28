@@ -1,12 +1,13 @@
-import { isEnquiredProperty, parseProperty24Enquiry, propertyValuesFromEnquiry } from "@/lib/email/property24";
-import type { Message } from "@/lib/db/schema";
+import { isEnquiredProperty, isEnquiryFrom, parseProperty24Enquiry, propertyValuesFromEnquiry } from "@/lib/email/property24";
+import type { Client, Message } from "@/lib/db/schema";
 import { listingKey } from "./auto-reply-guard";
 
 type ListedProperty = { id: string; reference: string | null; listingUrl: string | null };
 
 /** The distinct listings in a client's Property24 enquiries, latest first, leaving out the ones already linked to the client. */
 export function enquiredListings(
-  messages: Array<Pick<Message, "id" | "channel" | "direction" | "fromAddress" | "subject" | "bodyText" | "sentAt">>,
+  messages: Array<Pick<Message, "id" | "channel" | "direction" | "fromAddress" | "subject" | "bodyText" | "sentAt" | "clientId">>,
+  client: Pick<Client, "id" | "email" | "alternateEmail" | "phone" | "alternatePhone">,
   properties: ListedProperty[],
   linkedIds: string[],
 ) {
@@ -19,6 +20,7 @@ export function enquiredListings(
       subject: message.subject ?? "",
       text: message.bodyText ?? "",
     });
+    if (enquiry && message.clientId !== client.id && !isEnquiryFrom(enquiry, client)) continue;
     const key = enquiry && listingKey(enquiry);
     if (!enquiry || !key || seen.has(key)) continue;
     seen.add(key);

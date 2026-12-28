@@ -8,12 +8,13 @@ import { env } from "@/lib/env";
 import { formatCurrency, formatDate, formatDateTime, fullName } from "@/lib/format";
 import { listEmailAccounts } from "@/lib/email/accounts";
 import { formatPhone } from "@/lib/phone";
-import { getClient, getClientActivities, getClientMessages, getClientProperties } from "@/lib/queries/clients";
+import { getClient, getClientActivities, getClientMessages, getClientProperties, getUnfiledProperty24Messages } from "@/lib/queries/clients";
 import { enquiredListings } from "@/lib/messaging/enquired-properties";
 import { markClientMessagesRead } from "@/lib/queries/messages";
 import { markNotificationsReadForClient } from "@/lib/queries/notifications";
 import { listPropertiesBrief } from "@/lib/queries/properties";
-import { getSettings } from "@/lib/queries/settings";
+import { tenantOwnerStageKeys } from "@/lib/pipeline";
+import { getSettings, stagesFrom } from "@/lib/queries/settings";
 import { listTemplates } from "@/lib/queries/templates";
 import { whatsAppAvailable, whatsAppSenderOptions } from "@/lib/whatsapp/accounts";
 import { getWhatsAppWindow } from "@/lib/whatsapp/send";
@@ -35,7 +36,7 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
 
   await Promise.all([markClientMessagesRead(client.id), markNotificationsReadForClient(client.id)]);
 
-  const [linkedProperties, messages, activities, settings, emailAccounts, templates, propertyOptions] = await Promise.all([
+  const [linkedProperties, messages, activities, settings, emailAccounts, templates, propertyOptions, unfiledEnquiries] = await Promise.all([
     getClientProperties(client.id),
     getClientMessages(client.id),
     getClientActivities(client.id),
@@ -43,15 +44,19 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
     listEmailAccounts(),
     listTemplates(),
     listPropertiesBrief(),
+    getUnfiledProperty24Messages(client),
   ]);
   const currentProperties = linkedProperties.filter((item) => item.link.status !== "not_interested").map((item) => item.property);
-  const enquired = enquiredListings(messages, propertyOptions, linkedProperties.map((item) => item.property.id)).map((item) => ({
+  const enquired = enquiredListings([...messages, ...unfiledEnquiries], client, propertyOptions, linkedProperties.map((item) => item.property.id)).map((item) => ({
     messageId: item.messageId,
     title: item.values.title,
     detail: [item.address, item.values.reference, `enquired ${formatDate(item.sentAt, settings.timezone)}`].filter(Boolean).join(" · "),
     rental: item.values.listingType === "rental",
     known: item.known,
   }));
+  // A tenant or owner without a property gets the prompt at the top; on small screens the side column is below the conversation.
+  const needsProperty = currentProperties.length === 0 && tenantOwnerStageKeys(stagesFrom(settings)).includes(client.stage);
+  const enquiredList = <EnquiredProperties clientId={client.id} clientName={fullName(client)} items={enquired} />;
   const phones = [client.phone, client.alternatePhone].filter((v): v is string => Boolean(v));
   const emails = [client.email, client.alternateEmail].filter((v): v is string => Boolean(v));
   const whatsappWindow = phones.length > 0 ? await getWhatsAppWindow(phones[0]) : null;
@@ -86,6 +91,22 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
         }
       />
       <PageBody>
+        {needsProperty ? (
+          <section id="link-property" className="panel mb-6 scroll-mt-6 overflow-hidden">
+            <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
+              <div>
+                <h2 className="panel-title">No property linked yet</h2>
+                {enquired.length === 0 ? (
+                  <p className="mt-1 text-[13px] text-ink-muted">Foyer found no Property24 enquiry from {fullName(client)}, so choose the property yourself.</p>
+                ) : null}
+              </div>
+              <a href="#properties" className="btn btn-secondary btn-sm">
+                Link one from Properties
+              </a>
+            </div>
+            {enquiredList}
+          </section>
+        ) : null}
         <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
           <div className="xl:col-span-2">
             <Timeline
@@ -159,10 +180,12 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
               ) : null}
             </Panel>
 
-            <Panel title={`Properties (${linkedProperties.length})`} padded={false}>
-              <PropertyLinks clientId={client.id} items={linkedProperties} options={propertyOptions} currency={settings.currency} timezone={settings.timezone} />
-              <EnquiredProperties clientId={client.id} clientName={fullName(client)} items={enquired} />
-            </Panel>
+            <div id="properties" className="scroll-mt-6">
+              <Panel title={`Properties (${linkedProperties.length})`} padded={false}>
+                <PropertyLinks clientId={client.id} items={linkedProperties} options={propertyOptions} currency={settings.currency} timezone={settings.timezone} />
+                {needsProperty || enquired.length === 0 ? null : <div className="border-t border-line">{enquiredList}</div>}
+              </Panel>
+            </div>
 
             <Panel title="Log activity">
               <ActivityForm clientId={client.id} />

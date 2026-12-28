@@ -115,6 +115,16 @@ function fromSlug(slug: string | undefined): string | null {
   return decodeURIComponent(slug).split("-").filter(Boolean).map((word) => word[0].toUpperCase() + word.slice(1)).join(" ");
 }
 
+/** True when the enquiry carries one of the client's own email addresses or phone numbers. */
+export function isEnquiryFrom(
+  enquiry: Pick<Property24Enquiry, "email" | "phone">,
+  client: { email: string | null; alternateEmail: string | null; phone: string | null; alternatePhone: string | null },
+): boolean {
+  const emails = [client.email, client.alternateEmail].map((value) => normalizeEmail(value));
+  const phones = [client.phone, client.alternatePhone].map((value) => normalizePhone(value));
+  return (enquiry.email !== null && emails.includes(enquiry.email)) || (enquiry.phone !== null && phones.includes(enquiry.phone));
+}
+
 /** The listing's fields as a Foyer property, read from the enquiry and from the area names in its link. */
 export function propertyValuesFromEnquiry(enquiry: Property24Enquiry) {
   const url = enquiry.listingUrl?.match(/property24\.com\/(to-rent|for-sale)\/([^/?#]+)\/([^/?#]+)\/([^/?#]+)\/\d+\/\d+/i);
