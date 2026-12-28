@@ -97,9 +97,9 @@ export default async function DashboardPage() {
         ) : null}
 
         <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
-          <Stat label="Active clients" value={data.activeClients} href="/clients" />
-          <Stat label="Need attention" value={attentionCount} href="/clients?attention=1" accent={attentionCount > 0} />
-          <Stat label="Follow-ups due" value={data.followUpCount} href="/clients?followups=1" />
+          <Stat label="Active clients" value={data.activeClients} href="/pipeline" />
+          <Stat label="Need attention" value={attentionCount} href="/clients?everyone=1&attention=1" accent={attentionCount > 0} />
+          <Stat label="Follow-ups due" value={data.followUpCount} href="/clients?everyone=1&followups=1" />
           <Stat label="In transaction" value={data.inTransaction} href="/pipeline" />
           <Stat label="Available properties" value={`${propertyCounts.available}`} href="/properties?status=available" />
         </div>
@@ -159,7 +159,7 @@ export default async function DashboardPage() {
               <ul className="divide-y divide-line">
                 {stages.map((stage) => (
                   <li key={stage.key}>
-                    <Link href={`/clients?stage=${stage.key}`} className="flex items-center justify-between px-5 py-2 text-[13px] hover:bg-sage-50/60">
+                    <Link href={`/clients?everyone=1&stage=${stage.key}`} className="flex items-center justify-between px-5 py-2 text-[13px] hover:bg-sage-50/60">
                       <span className={stage.group === "closed" ? "text-ink-muted" : "text-ink"}>{stage.label}</span>
                       <span className="tabular-nums text-ink-muted">{stageCounts[stage.key] ?? 0}</span>
                     </Link>

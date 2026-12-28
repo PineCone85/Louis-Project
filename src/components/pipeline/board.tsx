@@ -16,9 +16,11 @@ type Props = {
   defaultShowClosed?: boolean;
   /** Leave out columns without clients, so filtered results are not scattered between empty ones. */
   hideEmpty?: boolean;
+  /** Show only these stages as columns, including closed ones. */
+  columns?: string[];
 };
 
-export function PipelineBoard({ clients, currency, defaultShowClosed = false, hideEmpty = false }: Props) {
+export function PipelineBoard({ clients, currency, defaultShowClosed = false, hideEmpty = false, columns }: Props) {
   const router = useRouter();
   const stages = useStages();
   const [items, setItems] = useState(clients);
@@ -52,16 +54,21 @@ export function PipelineBoard({ clients, currency, defaultShowClosed = false, hi
     });
   };
 
-  const visibleStages = stages.filter((stage) => (showClosed || stage.group !== "closed") && (!hideEmpty || (grouped.get(stage.key)?.length ?? 0) > 0));
+  const visibleStages = stages.filter((stage) => {
+    if (columns ? !columns.includes(stage.key) : !showClosed && stage.group === "closed") return false;
+    return !hideEmpty || (grouped.get(stage.key)?.length ?? 0) > 0;
+  });
 
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between gap-3 text-[12px] text-ink-muted">
         <span>Drag a client between columns or use the menu on each card to change their stage.</span>
-        <label className="flex cursor-pointer items-center gap-2">
-          <input type="checkbox" className="checkbox" checked={showClosed} onChange={(e) => setShowClosed(e.target.checked)} />
-          Show completed and lost
-        </label>
+        {columns ? null : (
+          <label className="flex cursor-pointer items-center gap-2">
+            <input type="checkbox" className="checkbox" checked={showClosed} onChange={(e) => setShowClosed(e.target.checked)} />
+            Show completed and lost
+          </label>
+        )}
       </div>
       <div className="scrollbar-thin flex gap-3 overflow-x-auto pb-4">
         {visibleStages.map((stage) => {

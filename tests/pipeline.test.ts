@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_STAGES, activeStageKeys, defaultStageKey, getStage, normalizeStages, stageIndex, stageKeyFromLabel, transactionStageKeys } from "@/lib/pipeline";
+import { DEFAULT_STAGES, activeStageKeys, defaultStageKey, getStage, normalizeStages, stageIndex, stageKeyFromLabel, tenantOwnerStageKeys, transactionStageKeys } from "@/lib/pipeline";
 
 describe("configurable pipeline", () => {
   it("derives active and transaction keys from the groups", () => {
@@ -7,6 +7,13 @@ describe("configurable pipeline", () => {
     expect(activeStageKeys(DEFAULT_STAGES)).toContain("viewing");
     expect(transactionStageKeys(DEFAULT_STAGES)).toEqual(["offer_submitted", "negotiation", "offer_accepted", "closing"]);
     expect(defaultStageKey(DEFAULT_STAGES)).toBe("prospect");
+  });
+
+  it("finds the tenant and owner stages by key or label", () => {
+    expect(tenantOwnerStageKeys(DEFAULT_STAGES)).toEqual([]);
+    const stage = (key: string, label: string) => ({ key, label, description: "", group: "active" as const });
+    const custom = [stage("tenant", "Current renters"), stage("stage_2", "Owners"), stage("tenant_viewing", "Tenant viewing")];
+    expect(tenantOwnerStageKeys(custom)).toEqual(["tenant", "stage_2"]);
   });
 
   it("falls back gracefully for unknown keys", () => {

@@ -9,6 +9,8 @@ export type ClientListItem = Client & { unreadCount: number; propertyCount: numb
 export type ClientListFilters = {
   search?: string;
   stage?: string;
+  /** Only clients in one of these stages. */
+  stages?: string[];
   attention?: boolean;
   followUps?: boolean;
   includeArchived?: boolean;
@@ -22,6 +24,7 @@ export async function listClients(filters: ClientListFilters = {}): Promise<Clie
   const conditions = [];
   if (!filters.includeArchived) conditions.push(isNull(clients.archivedAt));
   if (filters.stage) conditions.push(eq(clients.stage, filters.stage));
+  if (filters.stages) conditions.push(inArray(clients.stage, filters.stages));
   if (filters.search) {
     const term = `%${filters.search.trim()}%`;
     conditions.push(
