@@ -12,6 +12,8 @@ export type Property24Enquiry = {
   propertyAddress: string | null;
   webRef: string | null;
   price: string | null;
+  /** The listing's summary line, such as "2 Bedroom Townhouse". */
+  headline: string | null;
   /** The Property24 page of the listing, as linked at the end of the email. */
   listingUrl: string | null;
 };
@@ -77,6 +79,7 @@ export function parseProperty24Enquiry(parsed: Pick<ParsedEmail, "from" | "subje
     propertyAddress: field(text, "Address"),
     webRef: firstLine(rawField(text, "Web ref")),
     price,
+    headline: text.match(/^[ \t]*((?:\d+(?:\.\d)?[ \t]+Bed(?:room)?|Studio|Bachelor)[ \t]+[A-Za-z][A-Za-z \t/-]*?)[ \t]*$/im)?.[1]?.replace(/\s+/g, " ") ?? null,
     listingUrl: text.match(/https?:\/\/(?:www\.)?property24\.com\/(?:to-rent|for-sale)\/[^\s<>"')\]]+/i)?.[0]?.replace(/[.,;:]+$/, "") ?? null,
   };
 }
@@ -95,4 +98,55 @@ export function propertyFromMessage(message: {
     text: message.bodyText ?? "",
   });
   return enquiry ? { link: enquiry.listingUrl, address: enquiry.propertyAddress } : null;
+}
+
+const PROPERTY_TYPE_WORDS: Array<[RegExp, string]> = [
+  [/apartment|flat|studio|bachelor/i, "apartment"],
+  [/townhouse|cluster/i, "townhouse"],
+  [/duplex|simplex/i, "duplex"],
+  [/house|cottage/i, "house"],
+  [/farm|smallholding/i, "farm"],
+  [/commercial|office|industrial/i, "commercial"],
+];
+
+function fromSlug(slug: string | undefined): string | null {
+  if (!slug) return null;
+  if (slug.toLowerCase() === "kwazulu-natal") return "KwaZulu-Natal";
+  return decodeURIComponent(slug).split("-").filter(Boolean).map((word) => word[0].toUpperCase() + word.slice(1)).join(" ");
+}
+
+/** The listing's fields as a Foyer property, read from the enquiry and from the area names in its link. */
+export function propertyValuesFromEnquiry(enquiry: Property24Enquiry) {
+  const url = enquiry.listingUrl?.match(/property24\.com\/(to-rent|for-sale)\/([^/?#]+)\/([^/?#]+)\/([^/?#]+)\/\d+\/\d+/i);
+  const parts = enquiry.propertyAddress?.split(",").map((part) => part.trim()).filter(Boolean) ?? [];
+  const suburb = parts.length > 1 ? parts[parts.length - 1] : fromSlug(url?.[2]);
+  const address = (parts.length > 1 ? parts.slice(0, -1) : parts).join(", ") || null;
+  const headline = enquiry.headline;
+  const price = Number(enquiry.price?.replace(/\D/g, "")) || null;
+  const title = headline ? (suburb ? `${headline} in ${suburb}` : headline) : (enquiry.propertyAddress ?? `Property24 listing ${enquiry.webRef ?? ""}`.trim());
+  return {
+    title: title.slice(0, 200),
+    reference: enquiry.webRef,
+    propertyType: PROPERTY_TYPE_WORDS.find(([pattern]) => headline && pattern.test(headline))?.[1] ?? "other",
+    listingType: url?.[1].toLowerCase() === "for-sale" ? "sale" : "rental",
+    price,
+    address,
+    suburb,
+    city: fromSlug(url?.[3]),
+    province: fromSlug(url?.[4]),
+    bedrooms: headline ? (Number.parseInt(headline, 10) || null) : null,
+    listingUrl: enquiry.listingUrl,
+  };
+}
+
+const listingNumber = (value: string | null | undefined) => value?.match(/(\d{6,})(?=\D*$)/)?.[1] ?? null;
+
+/**
+ * True when a property in Foyer is the listing the enquiry was about, by web reference or listing link.
+ * The address is not compared: units in one complex share it.
+ */
+export function isEnquiredProperty(enquiry: Pick<Property24Enquiry, "webRef" | "listingUrl">, property: { reference: string | null; listingUrl: string | null }): boolean {
+  const listing = (url: string | null) => listingNumber(url?.split(/[?#]/)[0]);
+  const wanted = [listingNumber(enquiry.webRef), listing(enquiry.listingUrl)].filter(Boolean);
+  return [listingNumber(property.reference), listing(property.listingUrl)].some((number) => number !== null && wanted.includes(number));
 }

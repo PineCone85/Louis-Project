@@ -103,3 +103,38 @@ Hi Louis, I'm interested.`;
     expect(parseProperty24Enquiry({ from, subject: "Property24 P24-1 Contact Request", text })?.name).toBe("Test Tenant");
   });
 });
+
+describe("adding a property from an enquiry", () => {
+  const subject = "Property24 P24-100000000 Contact Request";
+  const enquiry = parseProperty24Enquiry({ from, subject, text: body })!;
+
+  it("reads the property's fields from the email", async () => {
+    const { propertyValuesFromEnquiry } = await import("@/lib/email/property24");
+    expect(propertyValuesFromEnquiry(enquiry)).toEqual({
+      title: "2 Bedroom Townhouse in Wapadrand",
+      reference: "P24-100000000",
+      propertyType: "townhouse",
+      listingType: "rental",
+      price: 11500,
+      address: "5 Example Road",
+      suburb: "Wapadrand",
+      city: "Pretoria",
+      province: "Gauteng",
+      bedrooms: 2,
+      listingUrl: "https://www.property24.com/to-rent/wapadrand/pretoria/gauteng/127/100000000",
+    });
+  });
+
+  it("still names the property when the summary line and link are missing", async () => {
+    const { propertyValuesFromEnquiry } = await import("@/lib/email/property24");
+    expect(propertyValuesFromEnquiry({ ...enquiry, headline: null, listingUrl: null, price: null })).toMatchObject({ title: "5 Example Road, Wapadrand", listingType: "rental", propertyType: "other", price: null, city: null });
+  });
+
+  it("recognises a property already in Foyer by reference or link, not by another number", async () => {
+    const { isEnquiredProperty } = await import("@/lib/email/property24");
+    expect(isEnquiredProperty(enquiry, { reference: "100000000", listingUrl: null })).toBe(true);
+    expect(isEnquiredProperty(enquiry, { reference: null, listingUrl: `${enquiry.listingUrl}?utm=1` })).toBe(true);
+    expect(isEnquiredProperty(enquiry, { reference: "P24-100000001", listingUrl: null })).toBe(false);
+    expect(isEnquiredProperty(enquiry, { reference: null, listingUrl: null })).toBe(false);
+  });
+});

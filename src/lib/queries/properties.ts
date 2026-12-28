@@ -52,7 +52,7 @@ export async function getPropertyClients(propertyId: string): Promise<PropertyCl
     .orderBy(desc(clientProperties.updatedAt));
 }
 
-export async function listPropertiesBrief(): Promise<Pick<Property, "id" | "title" | "suburb" | "city" | "price" | "status">[]> {
+export async function listPropertiesBrief(): Promise<Pick<Property, "id" | "title" | "suburb" | "city" | "price" | "status" | "reference" | "listingUrl">[]> {
   return db
     .select({
       id: properties.id,
@@ -61,6 +61,8 @@ export async function listPropertiesBrief(): Promise<Pick<Property, "id" | "titl
       city: properties.city,
       price: properties.price,
       status: properties.status,
+      reference: properties.reference,
+      listingUrl: properties.listingUrl,
     })
     .from(properties)
     .orderBy(asc(properties.title));

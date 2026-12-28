@@ -52,6 +52,7 @@ export const CLIENT_PROPERTY_STATUSES = [
   { key: "offer_made", label: "Offer made" },
   { key: "not_interested", label: "Not interested" },
   { key: "purchased", label: "Purchased" },
+  { key: "renting", label: "Renting" },
 ] as const;
 
 export const ACTIVITY_TYPES = [

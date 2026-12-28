@@ -9,6 +9,7 @@ import { formatCurrency, formatDate, formatDateTime, fullName } from "@/lib/form
 import { listEmailAccounts } from "@/lib/email/accounts";
 import { formatPhone } from "@/lib/phone";
 import { getClient, getClientActivities, getClientMessages, getClientProperties } from "@/lib/queries/clients";
+import { enquiredListings } from "@/lib/messaging/enquired-properties";
 import { markClientMessagesRead } from "@/lib/queries/messages";
 import { markNotificationsReadForClient } from "@/lib/queries/notifications";
 import { listPropertiesBrief } from "@/lib/queries/properties";
@@ -17,6 +18,7 @@ import { listTemplates } from "@/lib/queries/templates";
 import { whatsAppAvailable, whatsAppSenderOptions } from "@/lib/whatsapp/accounts";
 import { getWhatsAppWindow } from "@/lib/whatsapp/send";
 import { ActivityForm } from "@/components/clients/activity-form";
+import { EnquiredProperties } from "@/components/clients/enquired-properties";
 import { FollowUpForm } from "@/components/clients/follow-up-form";
 import { LinkedProperties } from "@/components/clients/linked-properties";
 import { PropertyLinks } from "@/components/clients/property-links";
@@ -43,6 +45,13 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
     listPropertiesBrief(),
   ]);
   const currentProperties = linkedProperties.filter((item) => item.link.status !== "not_interested").map((item) => item.property);
+  const enquired = enquiredListings(messages, propertyOptions, linkedProperties.map((item) => item.property.id)).map((item) => ({
+    messageId: item.messageId,
+    title: item.values.title,
+    detail: [item.address, item.values.reference, `enquired ${formatDate(item.sentAt, settings.timezone)}`].filter(Boolean).join(" · "),
+    rental: item.values.listingType === "rental",
+    known: item.known,
+  }));
   const phones = [client.phone, client.alternatePhone].filter((v): v is string => Boolean(v));
   const emails = [client.email, client.alternateEmail].filter((v): v is string => Boolean(v));
   const whatsappWindow = phones.length > 0 ? await getWhatsAppWindow(phones[0]) : null;
@@ -152,6 +161,7 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
 
             <Panel title={`Properties (${linkedProperties.length})`} padded={false}>
               <PropertyLinks clientId={client.id} items={linkedProperties} options={propertyOptions} currency={settings.currency} timezone={settings.timezone} />
+              <EnquiredProperties clientId={client.id} clientName={fullName(client)} items={enquired} />
             </Panel>
 
             <Panel title="Log activity">
