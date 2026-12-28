@@ -1,16 +1,17 @@
 import Link from "next/link";
 import { isPast } from "date-fns";
-import { Plus, Search } from "lucide-react";
+import { Columns3, List, Plus, Search } from "lucide-react";
 import { listClients } from "@/lib/queries/clients";
 import { getSettings, stagesFrom } from "@/lib/queries/settings";
 import { formatCurrency, formatSmartDate, fullName, formatDate } from "@/lib/format";
 import { formatPhone } from "@/lib/phone";
+import { PipelineBoard } from "@/components/pipeline/board";
 import { LinkRow } from "@/components/ui/link-row";
 import { Avatar, EmptyState, PageBody, PageHeader, StageChip, cx } from "@/components/ui/primitives";
 
 export const metadata = { title: "Clients" };
 
-type Search = { q?: string; stage?: string; attention?: string; followups?: string; sort?: string; archived?: string };
+type Search = { q?: string; stage?: string; attention?: string; followups?: string; sort?: string; archived?: string; view?: string };
 
 export default async function ClientsPage({ searchParams }: { searchParams: Promise<Search> }) {
   const params = await searchParams;
@@ -27,19 +28,36 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
   });
   const filtered = params.archived === "1" ? clients.filter((c) => c.archivedAt) : clients;
 
+  const view = params.view === "list" ? "list" : "board";
+  const hasFilters = Boolean(params.q || params.stage || params.attention || params.followups || params.archived);
+  const closedStages = new Set(stages.filter((s) => s.group === "closed").map((s) => s.key));
+  const viewHref = (target: "board" | "list") => {
+    const query = new URLSearchParams(Object.entries(params).filter((entry): entry is [string, string] => typeof entry[1] === "string" && entry[1] !== ""));
+    query.delete("view");
+    if (target === "list") query.set("view", "list");
+    const text = query.toString();
+    return text ? `/clients?${text}` : "/clients";
+  };
+
   return (
     <>
       <PageHeader
         title="Clients"
         description={`${filtered.length} client${filtered.length === 1 ? "" : "s"}${params.q ? ` matching "${params.q}"` : ""}`}
         actions={
-          <Link href="/clients/new" className="btn btn-primary">
-            <Plus size={14} /> Add client
-          </Link>
+          <>
+            <Link href={viewHref(view === "board" ? "list" : "board")} className="btn btn-secondary">
+              {view === "board" ? <List size={14} /> : <Columns3 size={14} />} {view === "board" ? "List view" : "Board view"}
+            </Link>
+            <Link href="/clients/new" className="btn btn-primary">
+              <Plus size={14} /> Add client
+            </Link>
+          </>
         }
       />
       <PageBody>
         <form className="mb-4 flex flex-wrap items-center gap-2" method="get">
+          {view === "list" ? <input type="hidden" name="view" value="list" /> : null}
           <div className="relative min-w-56 flex-1 sm:max-w-xs">
             <Search size={14} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-ink-faint" />
             <input type="search" name="q" defaultValue={params.q ?? ""} placeholder="Search name, email, phone or area" className="input pl-8" />
@@ -73,17 +91,17 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
           <button type="submit" className="btn btn-secondary">
             Apply
           </button>
-          {params.q || params.stage || params.attention || params.followups || params.archived ? (
-            <Link href="/clients" className="btn btn-ghost">
+          {hasFilters ? (
+            <Link href={view === "list" ? "/clients?view=list" : "/clients"} className="btn btn-ghost">
               Clear
             </Link>
           ) : null}
         </form>
 
-        <div className="panel overflow-x-auto">
-          {filtered.length === 0 ? (
+        {filtered.length === 0 ? (
+          <div className="panel">
             <EmptyState
-              title={params.q || params.stage || params.attention || params.followups ? "No clients match these filters" : "No clients yet"}
+              title={hasFilters ? "No clients match these filters" : "No clients yet"}
               description="Add your buyers and sellers to track their pipeline stage, properties and conversations in one place."
               action={
                 <Link href="/clients/new" className="btn btn-primary">
@@ -91,7 +109,17 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
                 </Link>
               }
             />
-          ) : (
+          </div>
+        ) : view === "board" ? (
+          <PipelineBoard
+            key={viewHref("board")}
+            clients={filtered}
+            currency={settings.currency}
+            defaultShowClosed={filtered.some((c) => closedStages.has(c.stage))}
+            hideEmpty={hasFilters}
+          />
+        ) : (
+          <div className="panel overflow-x-auto">
             <table className="table">
               <thead>
                 <tr>
@@ -143,8 +171,8 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
                 })}
               </tbody>
             </table>
-          )}
-        </div>
+          </div>
+        )}
       </PageBody>
     </>
   );

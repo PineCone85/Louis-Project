@@ -6,7 +6,7 @@ Built with Next.js 16, React 19, Tailwind CSS 4, Drizzle ORM and Postgres. Desig
 
 ## What it does
 
-- **Clients**: create, edit, archive and delete clients; budgets, areas, requirements and notes; follow-up reminders; an activity log of notes, calls, meetings and viewings.
+- **Clients**: a board of client cards by stage, laid out like the pipeline, with search, filters and a list view; create, edit, archive and delete clients; budgets, areas, requirements and notes; follow-up reminders; an activity log of notes, calls, meetings and viewings.
 - **Pipeline**: a residential buyer pipeline (Prospect, Contacted, Qualified, Property Search, Viewing, Interested, Offer Submitted, Negotiation, Offer Accepted, Closing, Completed, Lost) with a drag-and-drop board and per-client stage controls. Every stage change is logged.
 - **Properties**: manual property records with price, location, specifications, features and private notes. Link properties to clients with a status (suggested, interested, viewing scheduled, viewed, offer made, not interested, purchased), viewing dates and notes. Both directions are visible.
 - **Gmail, Outlook and any other mailbox**: connect one or more mailboxes with OAuth: Google (Gmail or Google Workspace) and Microsoft (Microsoft 365, Exchange Online or personal Outlook.com). Addresses hosted anywhere else (a domain's own mail server or web host such as xneelo or cPanel) connect with their IMAP and SMTP settings. Incoming mail is matched to clients by email address, shown on the client timeline and in the unified inbox, and can be replied to from the CRM (replies thread correctly in the mailbox). Mail you send from the mailbox itself to known clients is imported too. Attachments open through the CRM.

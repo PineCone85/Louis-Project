@@ -9,16 +9,30 @@ import { useStages } from "@/components/pipeline/stages-provider";
 import type { PipelineClient } from "@/lib/queries/clients";
 import { cx } from "@/components/ui/primitives";
 
-type Props = { clients: PipelineClient[]; currency: string };
+type Props = {
+  clients: PipelineClient[];
+  currency: string;
+  /** Start with the completed and lost columns visible. */
+  defaultShowClosed?: boolean;
+  /** Leave out columns without clients, so filtered results are not scattered between empty ones. */
+  hideEmpty?: boolean;
+};
 
-export function PipelineBoard({ clients, currency }: Props) {
+export function PipelineBoard({ clients, currency, defaultShowClosed = false, hideEmpty = false }: Props) {
   const router = useRouter();
   const stages = useStages();
   const [items, setItems] = useState(clients);
+  const [loaded, setLoaded] = useState(clients);
   const [dragging, setDragging] = useState<string | null>(null);
   const [over, setOver] = useState<string | null>(null);
-  const [showClosed, setShowClosed] = useState(false);
+  const [showClosed, setShowClosed] = useState(defaultShowClosed);
   const [, startTransition] = useTransition();
+
+  // Pick up fresh data (new messages, new clients) when the server re-renders the page.
+  if (clients !== loaded) {
+    setLoaded(clients);
+    setItems(clients);
+  }
 
   const grouped = useMemo(() => {
     const map = new Map<string, PipelineClient[]>();
@@ -38,7 +52,7 @@ export function PipelineBoard({ clients, currency }: Props) {
     });
   };
 
-  const visibleStages = stages.filter((stage) => showClosed || stage.group !== "closed");
+  const visibleStages = stages.filter((stage) => (showClosed || stage.group !== "closed") && (!hideEmpty || (grouped.get(stage.key)?.length ?? 0) > 0));
 
   return (
     <div className="space-y-3">
