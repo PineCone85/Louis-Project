@@ -40,7 +40,7 @@ export function DraftCard({ draft, initialBody, timezone }: { draft: DraftItem; 
   }
 
   return (
-    <form action={action} className="panel">
+    <form id={`draft-${draft.id}`} action={action} className="panel scroll-mt-6">
       <input type="hidden" name="id" value={draft.id} />
       <div className="flex items-start gap-3 border-b border-line px-5 py-4">
         <Avatar name={name} size="sm" />

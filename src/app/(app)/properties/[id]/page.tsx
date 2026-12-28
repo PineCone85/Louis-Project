@@ -124,7 +124,10 @@ export default async function PropertyPage({ params }: { params: Promise<{ id: s
               <Panel title={`People who did not rent (${suggestions.length})`} padded={false}>
                 {suggestions.length === 0 ? (
                   <p className="px-5 py-4 text-[13px] text-ink-muted">
-                    {missing.length > 0 ? `Fill in the ${missing.join(" and ")} so that Foyer can match this property to people in “Did not rent”.` : "No emails are waiting for people this property fits."}
+                    {missing.length > 0 ? `Fill in the ${missing.join(" and ")} so that Foyer can match this property to people in “Did not rent”.` : "No emails are waiting for people this property fits."}{" "}
+                    <Link href="/matches" className="font-medium text-ink hover:underline">
+                      See all matches
+                    </Link>
                   </p>
                 ) : (
                   <>
