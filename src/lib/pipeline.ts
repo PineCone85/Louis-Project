@@ -69,6 +69,16 @@ export function stageIndex(stages: Stage[], key: string): number {
   return stages.findIndex((stage) => stage.key === key);
 }
 
+/**
+ * The stages that hold signed-up tenants and property owners, such as "Tenant"
+ * and "Owner". The Clients page shows only these. Matches the key or the label,
+ * so it survives a rename. Empty when the pipeline has no such stages.
+ */
+export function tenantOwnerStageKeys(stages: Stage[]): string[] {
+  const pattern = /^(tenant|owner|landlord)s?$/i;
+  return stages.filter((stage) => pattern.test(stage.key) || pattern.test(stage.label.trim())).map((stage) => stage.key);
+}
+
 /** The stage new clients start in: the first one in the list. */
 export function defaultStageKey(stages: Stage[]): string {
   return stages[0]?.key ?? DEFAULT_STAGES[0].key;
