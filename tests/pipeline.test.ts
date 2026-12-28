@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_STAGES, activeStageKeys, contactedStageKey, defaultStageKey, getStage, normalizeStages, stageIndex, stageKeyFromLabel, tenantOwnerStageKeys, transactionStageKeys } from "@/lib/pipeline";
+import { DEFAULT_STAGES, activeStageKeys, contactedStageKey, defaultStageKey, getStage, isDidNotRentStage, normalizeStages, stageIndex, stageKeyFromLabel, tenantOwnerStageKeys, transactionStageKeys } from "@/lib/pipeline";
 
 describe("configurable pipeline", () => {
   it("derives active and transaction keys from the groups", () => {
@@ -22,6 +22,13 @@ describe("configurable pipeline", () => {
     expect(contactedStageKey([stage("contacted", "Replied to")])).toBe("contacted");
     expect(contactedStageKey([stage("prospect", "Prospect"), stage("stage_9", " contacted ")])).toBe("stage_9");
     expect(contactedStageKey([stage("prospect", "Prospect")])).toBeNull();
+  });
+
+  it("recognises a Did not rent stage by key or label", () => {
+    const stage = (key: string, label: string) => ({ key, label, description: "", group: "closed" as const });
+    const stages = [stage("did_not_rent", "Went elsewhere"), stage("stage_2", "Didn\u2019t Rent"), stage("stage_3", "DID NOT RENT "), stage("tenant", "Tenant"), stage("lost", "Lost")];
+    expect(stages.filter((s) => isDidNotRentStage(stages, s.key)).map((s) => s.key)).toEqual(["did_not_rent", "stage_2", "stage_3"]);
+    expect(isDidNotRentStage(stages, "gone")).toBe(false);
   });
 
   it("falls back gracefully for unknown keys", () => {
