@@ -417,6 +417,10 @@ async function runAction(action: WorkflowAction, env: Env): Promise<WorkflowStep
       if (event.property.status === status) return { action: action.type, status: "skipped", detail: `Already ${status}` };
       const previous = event.property.status;
       const [updated] = await db.update(properties).set({ status, updatedAt: new Date() }).where(eq(properties.id, event.property.id)).returning();
+      if (updated) {
+        const { suggestToPastEnquirers } = await import("@/lib/messaging/rental-suggestions");
+        await suggestToPastEnquirers(updated);
+      }
       if (updated) await runWorkflowsForEvent({ trigger: "property.status_changed", property: updated, extra: { previous_status: previous }, depth: (event.depth ?? 0) + 1 });
       return { action: action.type, status: "done", detail: `Property marked ${status.replace(/_/g, " ")}` };
     }

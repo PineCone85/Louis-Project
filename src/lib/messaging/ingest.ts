@@ -13,6 +13,8 @@ import { whatsAppAvailable } from "@/lib/whatsapp/accounts";
 import { dispatchWorkflowEvent } from "@/lib/workflows/engine";
 import { answeredRecently, listingKey } from "./auto-reply-guard";
 import { reopenAfterNewEnquiry } from "./enquiry-stages";
+import { isStopReply } from "./rental-match";
+import { stopSuggestions } from "./rental-suggestions";
 import { findClientByEmail, findClientByPhone } from "./matching";
 import { createNotification } from "./notifications";
 import { logActivity } from "./activity";
@@ -243,6 +245,14 @@ export async function ingestEmail(input: IngestEmailInput): Promise<IngestResult
         console.error("[ingest] could not record why no reply was sent:", error);
       }
     };
+    const askedToStop = client !== null && !property24 && isStopReply(parsed.text);
+    if (client && askedToStop) {
+      try {
+        await stopSuggestions(client);
+      } catch (error) {
+        console.error("[ingest] could not record that a client asked to stop:", error);
+      }
+    }
     if (alreadyAnswered) {
       await noteNotReplied("This person was already sent a reply about the same property in the last 24 hours.");
     } else if (!inserted.autoReplyPending) {
@@ -255,7 +265,7 @@ export async function ingestEmail(input: IngestEmailInput): Promise<IngestResult
         settings,
         // Automatic replies go only to clients and Property24 enquirers, never to other unknown senders.
         skipCooldown: Boolean(property24?.email),
-        safeToReply: !automated && (client !== null || Boolean(property24?.email)) && Date.now() - parsed.sentAt.getTime() < AUTO_REPLY_MAX_AGE_MS,
+        safeToReply: !automated && !askedToStop && (client !== null || Boolean(property24?.email)) && Date.now() - parsed.sentAt.getTime() < AUTO_REPLY_MAX_AGE_MS,
       });
       if (!outcome.sent) await noteNotReplied(outcome.reason);
     }
@@ -264,7 +274,7 @@ export async function ingestEmail(input: IngestEmailInput): Promise<IngestResult
       client,
       message: inserted,
       contact: { name: counterpart.name, address: counterpart.address },
-      extra: { is_new_contact: isNewContact, safe_to_reply: !automated },
+      extra: { is_new_contact: isNewContact, safe_to_reply: !automated && !askedToStop },
     });
   } else if (direction === "outbound" && !input.historical && client) {
     await dispatchWorkflowEvent({ trigger: "message.sent", client, message: inserted, contact: { name: counterpart.name, address: counterpart.address } });

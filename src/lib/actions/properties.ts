@@ -7,7 +7,8 @@ import { z } from "zod";
 import { requireSession } from "@/lib/auth/session";
 import { LISTING_TYPES, PROPERTY_STATUSES, PROPERTY_TYPES } from "@/lib/constants";
 import { db } from "@/lib/db";
-import { properties } from "@/lib/db/schema";
+import { properties, type Property } from "@/lib/db/schema";
+import { suggestToPastEnquirers, withdrawSuggestionsForProperty } from "@/lib/messaging/rental-suggestions";
 import { fieldErrorsFrom, formNumber, formOptional, formString, type ActionResult } from "@/lib/validation";
 import { dispatchWorkflowEvent } from "@/lib/workflows/engine";
 
@@ -33,6 +34,16 @@ const propertySchema = z.object({
   listingUrl: z.union([z.literal(""), z.string().trim().url("Enter a full URL, starting with https://")]).nullable(),
   notes: z.string().trim().max(10000).nullable(),
 });
+
+/** The property is saved by now, so a failed match must not look like a failed save. */
+async function matchPastEnquirers(property: Property): Promise<void> {
+  try {
+    await suggestToPastEnquirers(property);
+  } catch (error) {
+    console.error("[properties] could not match the property to past enquirers:", error);
+  }
+  revalidatePath("/drafts");
+}
 
 export async function savePropertyAction(_prev: ActionResult, formData: FormData): Promise<ActionResult> {
   await requireSession();
@@ -72,6 +83,7 @@ export async function savePropertyAction(_prev: ActionResult, formData: FormData
     if (existing.status !== updated.status) {
       await dispatchWorkflowEvent({ trigger: "property.status_changed", property: updated, extra: { previous_status: existing.status } });
     }
+    await matchPastEnquirers(updated);
     revalidatePath("/properties");
     revalidatePath(`/properties/${id}`);
     redirect(`/properties/${id}`);
@@ -79,14 +91,17 @@ export async function savePropertyAction(_prev: ActionResult, formData: FormData
 
   const [created] = await db.insert(properties).values(values).returning();
   await dispatchWorkflowEvent({ trigger: "property.created", property: created });
+  await matchPastEnquirers(created);
   revalidatePath("/properties");
   redirect(`/properties/${created.id}`);
 }
 
 export async function deletePropertyAction(id: string): Promise<void> {
   await requireSession();
+  await withdrawSuggestionsForProperty(id);
   await db.delete(properties).where(eq(properties.id, id));
   revalidatePath("/properties");
   revalidatePath("/clients");
+  revalidatePath("/drafts");
   redirect("/properties");
 }

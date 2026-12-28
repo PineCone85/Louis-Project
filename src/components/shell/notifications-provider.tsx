@@ -9,7 +9,7 @@ export type Counts = {
   unreadMessages: { total: number; email: number; whatsapp: number };
 };
 
-type LatestNotification = { id: string; title: string; body: string | null; clientId: string | null; createdAt: string };
+type LatestNotification = { id: string; title: string; body: string | null; clientId: string | null; type: string; createdAt: string };
 
 type PollResponse = Counts & {
   latest: LatestNotification[];
@@ -53,7 +53,7 @@ export function NotificationsProvider({ initial, children }: { initial: Counts; 
         if (fresh.length > 0) {
           lastSeenAt.current = fresh.reduce((max, n) => (n.createdAt > max ? n.createdAt : max), lastSeenAt.current);
           setToasts((current) => [
-            ...fresh.map((n) => ({ id: n.id, title: n.title, body: n.body, href: n.clientId ? `/clients/${n.clientId}` : "/inbox" })),
+            ...fresh.map((n) => ({ id: n.id, title: n.title, body: n.body, href: n.type === "property_match" ? "/drafts" : n.clientId ? `/clients/${n.clientId}` : "/inbox" })),
             ...current,
           ].slice(0, 4));
           router.refresh();

@@ -5,6 +5,8 @@ import { deletePropertyAction } from "@/lib/actions/properties";
 import { CLIENT_PROPERTY_STATUSES, LISTING_TYPES, PROPERTY_STATUSES, PROPERTY_TYPES, labelFor } from "@/lib/constants";
 import { formatCurrency, formatDate, formatDateTime, formatNumber, fullName } from "@/lib/format";
 import { listClientsBrief } from "@/lib/queries/clients";
+import { isAvailableRental, missingForMatching } from "@/lib/messaging/rental-match";
+import { pendingSuggestions } from "@/lib/messaging/rental-suggestions";
 import { getProperty, getPropertyClients } from "@/lib/queries/properties";
 import { getSettings } from "@/lib/queries/settings";
 import { LinkClientForm } from "@/components/properties/link-client-form";
@@ -15,13 +17,14 @@ export default async function PropertyPage({ params }: { params: Promise<{ id: s
   const { id } = await params;
   const property = await getProperty(id);
   if (!property) notFound();
-  const [linked, allClients, settings] = await Promise.all([getPropertyClients(id), listClientsBrief(), getSettings()]);
+  const [linked, allClients, settings, suggestions] = await Promise.all([getPropertyClients(id), listClientsBrief(), getSettings(), pendingSuggestions(id)]);
   const linkable = allClients.filter((client) => !linked.some((item) => item.client.id === client.id));
   const location = [property.address, property.suburb, property.city, property.province, property.postalCode].filter(Boolean).join(", ");
   const features = (property.features ?? "")
     .split(/[\n,]/)
     .map((f) => f.trim())
     .filter(Boolean);
+  const missing = missingForMatching(property);
   const deleteAction = deletePropertyAction.bind(null, property.id);
 
   return (
@@ -117,6 +120,37 @@ export default async function PropertyPage({ params }: { params: Promise<{ id: s
           </div>
 
           <div className="space-y-6">
+            {isAvailableRental(property) ? (
+              <Panel title={`People who did not rent (${suggestions.length})`} padded={false}>
+                {suggestions.length === 0 ? (
+                  <p className="px-5 py-4 text-[13px] text-ink-muted">
+                    {missing.length > 0 ? `Fill in the ${missing.join(" and ")} so that Foyer can match this property to people in “Did not rent”.` : "No emails are waiting for people this property fits."}
+                  </p>
+                ) : (
+                  <>
+                    <ul className="divide-y divide-line">
+                      {suggestions.map((item) => (
+                        <li key={item.id} className="px-5 py-3 text-[13px]">
+                          {item.clientId ? (
+                            <Link href={`/clients/${item.clientId}`} className="font-medium text-ink hover:underline">
+                              {item.contactName}
+                            </Link>
+                          ) : (
+                            item.contactName
+                          )}
+                          <p className="mt-0.5 text-[12px] text-ink-muted">{item.reason}</p>
+                        </li>
+                      ))}
+                    </ul>
+                    <div className="border-t border-line px-5 py-3">
+                      <Link href="/drafts" className="btn btn-secondary btn-sm">
+                        Check and send the email{suggestions.length === 1 ? "" : "s"}
+                      </Link>
+                    </div>
+                  </>
+                )}
+              </Panel>
+            ) : null}
             <Panel title={`Interested clients (${linked.length})`} padded={false}>
               {linked.length === 0 ? (
                 <p className="px-5 py-4 text-[13px] text-ink-faint">No clients are linked to this property yet.</p>

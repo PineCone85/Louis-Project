@@ -179,6 +179,10 @@ Settings > Workflows lets you automate almost anything in Foyer with "when X hap
 - **Recipes** give you one-click starting points, for example "New listing → AI drafts for matching clients". The matcher scores clients on budget, preferred areas, bedrooms and requested features.
 - Time-based triggers (follow-up due, gone quiet) are checked whenever messages are synced, including by the cron job. Every run is logged with what each step did.
 
+## New rentals for people who did not rent
+
+When an available rental is added or edited, Foyer compares it with the Property24 enquiries of everyone in the "Did not rent" stage. It fits when it is in the same suburb, costs at most 10% more than the listing they asked about, and has at least as many bedrooms. A maximum budget, preferred areas or bedrooms filled in on the client count instead of the enquiry. For each match an email waits on the **Drafts** page and a notification appears; nothing is sent until the agent clicks Send. Nobody is offered the same property twice, waiting emails are withdrawn when the property is let, and people who reply STOP (or are ticked "Don't match this person to new properties") are left out.
+
 ## Pipeline
 
 Settings > Pipeline lets you rename, reorder, add and remove the stages clients move through. Each stage belongs to a group (Lead, Active, Transaction, Closed) that drives the dashboard counts, the board and the stage colours. Stage keys stay fixed when a stage is renamed, so existing clients, auto-reply rules and workflows keep working. A stage that still has clients in it cannot be removed.

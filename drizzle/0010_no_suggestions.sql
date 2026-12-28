@@ -1,0 +1,1 @@
+ALTER TABLE "clients" ADD COLUMN "no_suggestions" boolean DEFAULT false NOT NULL;

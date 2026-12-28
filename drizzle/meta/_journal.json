@@ -71,6 +71,13 @@
       "when": 1798118422274,
       "tag": "0009_property24_pending_reply",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798461406027,
+      "tag": "0010_no_suggestions",
+      "breakpoints": true
     }
   ]
 }

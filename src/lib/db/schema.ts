@@ -44,6 +44,8 @@ export const clients = pgTable(
     preferredAreas: text("preferred_areas"),
     requirements: text("requirements"),
     notes: text("notes"),
+    /** The person asked not to hear about other properties, so new rentals are not matched to them. */
+    noSuggestions: boolean("no_suggestions").notNull().default(false),
     nextFollowUpAt: timestamp("next_follow_up_at", { withTimezone: true }),
     lastContactAt: timestamp("last_contact_at", { withTimezone: true }),
     lastInboundAt: timestamp("last_inbound_at", { withTimezone: true }),

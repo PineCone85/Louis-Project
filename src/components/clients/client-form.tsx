@@ -11,7 +11,7 @@ import type { ActionResult } from "@/lib/validation";
 import { SubmitButton } from "@/components/ui/form-controls";
 import { Field, cx } from "@/components/ui/primitives";
 
-export type ClientFormInitial = Partial<Pick<Client, "firstName" | "lastName" | "email" | "alternateEmail" | "phone" | "alternatePhone" | "clientType" | "stage" | "source" | "budgetMin" | "budgetMax" | "preferredAreas" | "requirements" | "notes" | "nextFollowUpAt">>;
+export type ClientFormInitial = Partial<Pick<Client, "firstName" | "lastName" | "email" | "alternateEmail" | "phone" | "alternatePhone" | "clientType" | "stage" | "source" | "budgetMin" | "budgetMax" | "preferredAreas" | "requirements" | "notes" | "noSuggestions" | "nextFollowUpAt">>;
 
 export function ClientForm({ id, initial, cancelHref, currency, timezone }: { id?: string; initial?: ClientFormInitial; cancelHref: string; currency: string; timezone: string }) {
   const [state, action] = useActionState<ActionResult, FormData>(saveClientAction, { ok: true });
@@ -108,6 +108,13 @@ export function ClientForm({ id, initial, cancelHref, currency, timezone }: { id
           <Field label="Notes" htmlFor="notes" className="md:col-span-2">
             <textarea id="notes" name="notes" defaultValue={initial?.notes ?? ""} className="textarea" rows={4} />
           </Field>
+          <label className="flex cursor-pointer items-start gap-3 text-[13px] md:col-span-2">
+            <input type="checkbox" name="noSuggestions" defaultChecked={initial?.noSuggestions ?? false} className="checkbox mt-0.5" />
+            <span>
+              <span className="font-medium text-ink">Don&apos;t match this person to new properties</span>
+              <span className="block text-ink-muted">Foyer matches new rentals to people in the &ldquo;Did not rent&rdquo; stage. It ticks this by itself when someone replies STOP.</span>
+            </span>
+          </label>
         </div>
       </section>
 
