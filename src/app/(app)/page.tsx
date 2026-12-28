@@ -8,6 +8,7 @@ import { getSettings, stagesFrom } from "@/lib/queries/settings";
 import { listEmailAccounts } from "@/lib/email/accounts";
 import { env } from "@/lib/env";
 import { whatsAppAvailable } from "@/lib/whatsapp/accounts";
+import { countOpenMatches } from "@/lib/messaging/rental-suggestions";
 import { formatDate, formatRelative, formatSmartDate, fullName } from "@/lib/format";
 import { SyncButton } from "@/components/dashboard/sync-button";
 import { Avatar, EmptyState, PageBody, PageHeader, Panel, StageChip, cx } from "@/components/ui/primitives";
@@ -32,7 +33,7 @@ function Stat({ label, value, href, accent }: { label: string; value: number | s
 }
 
 export default async function DashboardPage() {
-  const [data, stageCounts, propertyCounts, settings, emailAccounts, pendingDrafts, whatsappReady] = await Promise.all([
+  const [data, stageCounts, propertyCounts, settings, emailAccounts, pendingDrafts, whatsappReady, openMatches] = await Promise.all([
     getDashboardData(),
     countClientsByStage(),
     countProperties(),
@@ -40,6 +41,10 @@ export default async function DashboardPage() {
     listEmailAccounts(),
     countPendingDrafts(),
     whatsAppAvailable(),
+    countOpenMatches().catch((error) => {
+      console.error("[dashboard] could not count the matches:", error);
+      return null;
+    }),
   ]);
   const stages = stagesFrom(settings);
   const today = new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: settings.timezone }).format(new Date());
@@ -73,7 +78,7 @@ export default async function DashboardPage() {
         {pendingDrafts > 0 ? (
           <Link href="/drafts" className="flex items-center justify-between gap-3 rounded-md border border-sage-200 bg-sage-50 px-5 py-3.5 text-[13px] text-sage-900 shadow-card transition-colors hover:bg-sage-100">
             <span>
-              <span className="font-semibold">{pendingDrafts} suggested message{pendingDrafts === 1 ? "" : "s"}</span> written by your workflows are waiting for review.
+              <span className="font-semibold">{pendingDrafts} suggested message{pendingDrafts === 1 ? "" : "s"}</span> waiting for review.
             </span>
             <span className="font-medium">Open Drafts</span>
           </Link>
@@ -96,12 +101,13 @@ export default async function DashboardPage() {
           </div>
         ) : null}
 
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
           <Stat label="Active clients" value={data.activeClients} href="/pipeline" />
           <Stat label="Need attention" value={attentionCount} href="/clients?everyone=1&attention=1" accent={attentionCount > 0} />
           <Stat label="Follow-ups due" value={data.followUpCount} href="/clients?everyone=1&followups=1" />
           <Stat label="In transaction" value={data.inTransaction} href="/pipeline" />
           <Stat label="Available properties" value={`${propertyCounts.available}`} href="/properties?status=available" />
+          <Stat label="Possible matches" value={openMatches ?? "–"} href="/matches" accent={Boolean(openMatches)} />
         </div>
 
         <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">

@@ -152,22 +152,13 @@ export type MatchedRental = {
 };
 export type MatchedPerson = { client: Client; latest: PastEnquiry | null; rentals: MatchedRental[] };
 
-/**
- * Everyone who did not rent with the available rentals that fit them, for the Matches page. Also writes the emails
- * that are still missing, so that rentals added earlier and people who moved to "Did not rent" later are covered
- * without saving anything again. No notification: the agent is looking at the result.
- */
-export async function matchesOverview(): Promise<{ people: MatchedPerson[]; incomplete: Property[]; rentalCount: number; added: number }> {
-  const settings = await getSettings();
-  const [people, rentals] = await Promise.all([
-    loadPeople(settings),
-    db.query.properties.findMany({ where: and(eq(properties.listingType, "rental"), eq(properties.status, "available")), orderBy: [desc(properties.createdAt)] }),
-  ]);
-  const ids = rentals.map((property) => property.id);
-  const links = await loadLinks(ids);
-  let added = 0;
-  for (const property of rentals) added += (await saveSuggestions(property, people, links, settings)).length;
+async function loadAvailableRentals(): Promise<Property[]> {
+  return db.query.properties.findMany({ where: and(eq(properties.listingType, "rental"), eq(properties.status, "available")), orderBy: [desc(properties.createdAt)] });
+}
 
+/** The rentals that fit each person, with the state of the email about each. Only reads. */
+async function matchPeople(people: Person[], rentals: Property[], links: Link[], settings: Settings): Promise<MatchedPerson[]> {
+  const ids = rentals.map((property) => property.id);
   const drafts =
     ids.length === 0
       ? []
@@ -176,7 +167,7 @@ export async function matchesOverview(): Promise<{ people: MatchedPerson[]; inco
           .from(messageDrafts)
           .where(and(inArray(messageDrafts.propertyId, ids), ne(messageDrafts.status, WITHDRAWN)))
           .orderBy(desc(messageDrafts.createdAt));
-  const matched = people.map((person) => ({
+  return people.map((person) => ({
     client: person.client,
     latest: person.enquiries[0] ?? null,
     rentals: rentals.flatMap((property) => {
@@ -187,6 +178,38 @@ export async function matchesOverview(): Promise<{ people: MatchedPerson[]; inco
       return [{ property, reasons: match.reasons, draft: draft ? { id: draft.id, status: draft.status } : null }];
     }),
   }));
+}
+
+/**
+ * How many matches the agent can still write to, for the dashboard. Leaves out the ones already sent or dismissed, and
+ * people without an email address or who do not want emails. Counts rentals whose email is not prepared yet too.
+ */
+export async function countOpenMatches(): Promise<number> {
+  const settings = await getSettings();
+  const [people, rentals] = await Promise.all([loadPeople(settings), loadAvailableRentals()]);
+  const links = await loadLinks(rentals.map((property) => property.id));
+  const open = new Set<string>();
+  for (const { client, rentals: fitting } of await matchPeople(people, rentals, links, settings)) {
+    const email = emailOf(client);
+    if (!email || client.noSuggestions) continue;
+    for (const { property, draft } of fitting) if (!draft || draft.status === "pending") open.add(`${email.toLowerCase()} ${property.id}`);
+  }
+  return open.size;
+}
+
+/**
+ * Everyone who did not rent with the available rentals that fit them, for the Matches page. Also writes the emails
+ * that are still missing, so that rentals added earlier and people who moved to "Did not rent" later are covered
+ * without saving anything again. No notification: the agent is looking at the result.
+ */
+export async function matchesOverview(): Promise<{ people: MatchedPerson[]; incomplete: Property[]; rentalCount: number; added: number }> {
+  const settings = await getSettings();
+  const [people, rentals] = await Promise.all([loadPeople(settings), loadAvailableRentals()]);
+  const links = await loadLinks(rentals.map((property) => property.id));
+  let added = 0;
+  for (const property of rentals) added += (await saveSuggestions(property, people, links, settings)).length;
+
+  const matched = await matchPeople(people, rentals, links, settings);
   return {
     // People with a match first; within each group, the latest to not rent first.
     people: [...matched.filter((person) => person.rentals.length > 0), ...matched.filter((person) => person.rentals.length === 0)],
