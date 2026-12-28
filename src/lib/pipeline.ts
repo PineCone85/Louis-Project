@@ -79,6 +79,15 @@ export function tenantOwnerStageKeys(stages: Stage[]): string[] {
   return stages.filter((stage) => pattern.test(stage.key) || pattern.test(stage.label.trim())).map((stage) => stage.key);
 }
 
+/** The stage that people added from an enquiry email start in: the database default. */
+export const NEW_ENQUIRY_STAGE = "prospect";
+
+/** The "Contacted" stage, by key or by label, or null when the pipeline has none. */
+export function contactedStageKey(stages: Stage[]): string | null {
+  const stage = stages.find((s) => s.key === "contacted") ?? stages.find((s) => s.label.trim().toLowerCase() === "contacted");
+  return stage?.key ?? null;
+}
+
 /** The stage new clients start in: the first one in the list. */
 export function defaultStageKey(stages: Stage[]): string {
   return stages[0]?.key ?? DEFAULT_STAGES[0].key;
