@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_STAGES, activeStageKeys, defaultStageKey, getStage, normalizeStages, stageIndex, stageKeyFromLabel, tenantOwnerStageKeys, transactionStageKeys } from "@/lib/pipeline";
+import { DEFAULT_STAGES, activeStageKeys, contactedStageKey, defaultStageKey, getStage, normalizeStages, stageIndex, stageKeyFromLabel, tenantOwnerStageKeys, transactionStageKeys } from "@/lib/pipeline";
 
 describe("configurable pipeline", () => {
   it("derives active and transaction keys from the groups", () => {
@@ -14,6 +14,14 @@ describe("configurable pipeline", () => {
     const stage = (key: string, label: string) => ({ key, label, description: "", group: "active" as const });
     const custom = [stage("tenant", "Current renters"), stage("stage_2", "Owners"), stage("tenant_viewing", "Tenant viewing")];
     expect(tenantOwnerStageKeys(custom)).toEqual(["tenant", "stage_2"]);
+  });
+
+  it("finds the Contacted stage by key, then by label", () => {
+    expect(contactedStageKey(DEFAULT_STAGES)).toBe("contacted");
+    const stage = (key: string, label: string) => ({ key, label, description: "", group: "lead" as const });
+    expect(contactedStageKey([stage("contacted", "Replied to")])).toBe("contacted");
+    expect(contactedStageKey([stage("prospect", "Prospect"), stage("stage_9", " contacted ")])).toBe("stage_9");
+    expect(contactedStageKey([stage("prospect", "Prospect")])).toBeNull();
   });
 
   it("falls back gracefully for unknown keys", () => {

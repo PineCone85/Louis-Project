@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { autoReplyLog, autoReplyRules, templates, type AutoReplyRule, type Client, type Message, type Settings } from "@/lib/db/schema";
 import { isWithinBusinessHours, isWithinWeeklyWindow } from "@/lib/business-hours";
 import { logActivity } from "@/lib/messaging/activity";
+import { moveToContactedAfterReply } from "@/lib/messaging/stage-after-reply";
 import { propertyFromMessage } from "@/lib/email/property24";
 import { renderTemplate, withSignature } from "./render";
 
@@ -165,6 +166,16 @@ export async function evaluateAutoReply(ctx: AutoReplyContext): Promise<AutoRepl
           body: `Rule "${rule.name}" replied using the "${template.name}" template.`,
           metadata: { ruleId: rule.id, templateId: template.id },
         });
+      }
+      // The message holds the client even when ctx.client is null for someone added from this very enquiry.
+      const clientId = ctx.message.clientId ?? ctx.client?.id;
+      if (clientId) {
+        try {
+          await moveToContactedAfterReply(clientId);
+        } catch (error) {
+          // The reply did go out, so this must not be reported as a failed send.
+          console.error("[auto-reply] could not move the client to Contacted:", error);
+        }
       }
       return { sent: true };
     } catch (error) {
