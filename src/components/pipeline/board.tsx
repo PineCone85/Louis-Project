@@ -3,12 +3,16 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
-import { changeStageAction } from "@/lib/actions/clients";
+import { changeStageAction, deleteEnquirerAction } from "@/lib/actions/clients";
+import { deletableStageKeys } from "@/lib/pipeline";
 import { daysSince, formatCurrency, fullName } from "@/lib/format";
 import { useStages } from "@/components/pipeline/stages-provider";
 import type { LinkedProperty, PipelineClient } from "@/lib/queries/clients";
 import { LinkedProperties } from "@/components/clients/linked-properties";
 import { cx } from "@/components/ui/primitives";
+
+/** Menu value for deleting; stage keys never contain a colon. */
+const DELETE_OPTION = ":delete";
 
 type Props = {
   clients: PipelineClient[];
@@ -31,7 +35,9 @@ export function PipelineBoard({ clients, currency, defaultShowClosed = false, hi
   const [dragging, setDragging] = useState<string | null>(null);
   const [over, setOver] = useState<string | null>(null);
   const [showClosed, setShowClosed] = useState(defaultShowClosed);
+  const [error, setError] = useState<string | null>(null);
   const [, startTransition] = useTransition();
+  const deletable = deletableStageKeys(stages);
 
   // Pick up fresh data (new messages, new clients) when the server re-renders the page.
   if (clients !== loaded) {
@@ -57,6 +63,21 @@ export function PipelineBoard({ clients, currency, defaultShowClosed = false, hi
     });
   };
 
+  const remove = (client: PipelineClient) => {
+    const question = `Delete ${fullName(client)}? Their details, notes and property links are removed and this cannot be undone. Their emails stay in your inbox.`;
+    if (!window.confirm(question)) return;
+    setError(null);
+    setItems((list) => list.filter((c) => c.id !== client.id));
+    startTransition(async () => {
+      const result = await deleteEnquirerAction(client.id).catch(() => ({ ok: false, error: "Could not delete this person. Please try again." }));
+      if (!result.ok) {
+        setItems(clients);
+        setError(result.error ?? "Could not delete this person. Please try again.");
+      }
+      router.refresh();
+    });
+  };
+
   const visibleStages = stages.filter((stage) => {
     if (columns ? !columns.includes(stage.key) : !showClosed && stage.group === "closed") return false;
     return !hideEmpty || (grouped.get(stage.key)?.length ?? 0) > 0;
@@ -73,6 +94,7 @@ export function PipelineBoard({ clients, currency, defaultShowClosed = false, hi
           </label>
         )}
       </div>
+      {error ? <p role="alert" className="text-[12px] text-danger">{error}</p> : null}
       <div className="scrollbar-thin flex gap-3 overflow-x-auto pb-4">
         {visibleStages.map((stage) => {
           const column = grouped.get(stage.key) ?? [];
@@ -154,13 +176,19 @@ export function PipelineBoard({ clients, currency, defaultShowClosed = false, hi
                           aria-label={`Move ${fullName(client)}`}
                           className="h-6 max-w-24 cursor-pointer rounded-xs border border-transparent bg-transparent pr-1 text-[11px] text-ink-muted hover:border-line"
                           value={client.stage}
-                          onChange={(event) => move(client.id, event.target.value)}
+                          onChange={(event) => (event.target.value === DELETE_OPTION ? remove(client) : move(client.id, event.target.value))}
                         >
                           {stages.map((option) => (
                             <option key={option.key} value={option.key}>
                               {option.label}
                             </option>
                           ))}
+                          {deletable.includes(client.stage) ? (
+                            <>
+                              <hr />
+                              <option value={DELETE_OPTION}>Delete</option>
+                            </>
+                          ) : null}
                         </select>
                       </div>
                     </article>

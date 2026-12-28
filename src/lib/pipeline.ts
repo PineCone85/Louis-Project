@@ -88,6 +88,12 @@ export function contactedStageKey(stages: Stage[]): string | null {
   return stage?.key ?? null;
 }
 
+/** The stages where unwanted enquirers can be deleted straight from the board: Prospect and Contacted. */
+export function deletableStageKeys(stages: Stage[]): string[] {
+  const contacted = contactedStageKey(stages);
+  return stages.filter((stage) => stage.key === NEW_ENQUIRY_STAGE || stage.key === contacted).map((stage) => stage.key);
+}
+
 /** True for a "Did not rent" stage, by key or label. Someone there who enquires again goes back into the pipeline. */
 export function isDidNotRentStage(stages: Stage[], key: string): boolean {
   const pattern = /^(did not|didn'?t|not) rent(ed)?$/;

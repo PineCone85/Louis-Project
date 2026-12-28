@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_STAGES, activeStageKeys, contactedStageKey, defaultStageKey, getStage, isDidNotRentStage, normalizeStages, stageIndex, stageKeyFromLabel, tenantOwnerStageKeys, transactionStageKeys } from "@/lib/pipeline";
+import { DEFAULT_STAGES, activeStageKeys, contactedStageKey, defaultStageKey, deletableStageKeys, getStage, isDidNotRentStage, normalizeStages, stageIndex, stageKeyFromLabel, tenantOwnerStageKeys, transactionStageKeys } from "@/lib/pipeline";
 
 describe("configurable pipeline", () => {
   it("derives active and transaction keys from the groups", () => {
@@ -22,6 +22,12 @@ describe("configurable pipeline", () => {
     expect(contactedStageKey([stage("contacted", "Replied to")])).toBe("contacted");
     expect(contactedStageKey([stage("prospect", "Prospect"), stage("stage_9", " contacted ")])).toBe("stage_9");
     expect(contactedStageKey([stage("prospect", "Prospect")])).toBeNull();
+  });
+
+  it("allows deleting from the board only in Prospect and Contacted", () => {
+    expect(deletableStageKeys(DEFAULT_STAGES)).toEqual(["prospect", "contacted"]);
+    const stage = (key: string, label: string) => ({ key, label, description: "", group: "lead" as const });
+    expect(deletableStageKeys([stage("prospect", "New"), stage("stage_9", "Contacted"), stage("tenant", "Tenant")])).toEqual(["prospect", "stage_9"]);
   });
 
   it("recognises a Did not rent stage by key or label", () => {
