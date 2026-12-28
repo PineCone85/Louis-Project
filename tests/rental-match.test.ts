@@ -10,16 +10,16 @@ const enquiry = (suburb = "Wapadrand", rent = "11 500", headline = "2 Bedroom To
     text: `R ${rent}\n${headline}\n${suburb}\nAddress:\n5 Example Road, ${suburb}\nWeb ref:\nP24-100000000\nEnquiry by:\nTest Tenant\nEmail Address:\ntest.tenant@example.com\nMessage:\nHi\nhttps://www.property24.com/${kind}/${suburb.toLowerCase().replace(/ /g, "-")}/pretoria/gauteng/127/100000000`,
   })!,
 });
-const property = { listingType: "rental", status: "available", price: 12000, suburb: "Wapadrand", city: "Pretoria", address: "9 Other Street", bedrooms: 2, propertyType: "apartment" };
+const property = { listingType: "rental", status: "available", price: 11900, suburb: "Wapadrand", city: "Pretoria", address: "9 Other Street", bedrooms: 2, propertyType: "apartment" };
 const client = { budgetMax: null, preferredAreas: null, requirements: null };
 const fits = (p: Partial<typeof property> | { bedrooms: null }, c: Partial<Record<keyof typeof client, unknown>> = {}, e = [enquiry()]) =>
   bestRentalMatch({ ...property, ...p }, { ...client, ...c } as typeof client, e) !== null;
 
 describe("matching a rental to someone who did not rent", () => {
-  it("needs the same area, at most 10% more rent and enough bedrooms", () => {
+  it("needs the same area, at most 4% more rent and enough bedrooms", () => {
     expect(fits({})).toBe(true);
-    expect(fits({ price: 12650 })).toBe(true);
-    expect(fits({ price: 12700 })).toBe(false);
+    expect(fits({ price: 11960 })).toBe(true);
+    expect(fits({ price: 11961 })).toBe(false);
     expect(fits({ price: 8000 })).toBe(true);
     expect(fits({ bedrooms: 1 })).toBe(false);
     expect(fits({ bedrooms: 3 })).toBe(true);
