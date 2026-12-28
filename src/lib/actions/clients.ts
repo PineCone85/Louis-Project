@@ -7,7 +7,8 @@ import { z } from "zod";
 import { requireSession } from "@/lib/auth/session";
 import { CLIENT_PROPERTY_STATUSES, CLIENT_TYPES, ACTIVITY_TYPES } from "@/lib/constants";
 import { db } from "@/lib/db";
-import { activities, clientProperties, clients, properties } from "@/lib/db/schema";
+import { activities, clientProperties, clients, messages, properties } from "@/lib/db/schema";
+import { isEnquiredProperty, parseProperty24Enquiry, propertyValuesFromEnquiry } from "@/lib/email/property24";
 import { normalizeEmail } from "@/lib/email-address";
 import { parseDateTimeLocal } from "@/lib/format";
 import { logActivity } from "@/lib/messaging/activity";
@@ -254,6 +255,48 @@ export async function linkPropertyAction(_prev: ActionResult, formData: FormData
   const linkedClient = await db.query.clients.findFirst({ where: eq(clients.id, parsed.data.clientId) });
   if (linkedClient && link) await dispatchWorkflowEvent({ trigger: "property.linked", client: linkedClient, property, link });
   revalidateClient(parsed.data.clientId);
+  revalidatePath(`/properties/${property.id}`);
+  revalidatePath("/properties");
+  return { ok: true };
+}
+
+/** Adds the listing from one of the client's Property24 enquiries to Properties, unless it is there already, and links it to the client. */
+export async function linkEnquiredPropertyAction(clientId: string, messageId: string): Promise<ActionResult> {
+  await requireSession();
+  if (!z.string().uuid().safeParse(clientId).success || !z.string().uuid().safeParse(messageId).success) return { ok: false, error: "Enquiry not found" };
+  const [client, message] = await Promise.all([
+    db.query.clients.findFirst({ where: eq(clients.id, clientId) }),
+    db.query.messages.findFirst({ where: and(eq(messages.id, messageId), eq(messages.clientId, clientId), eq(messages.direction, "inbound"), eq(messages.channel, "email")) }),
+  ]);
+  const enquiry = message
+    ? parseProperty24Enquiry({ from: message.fromAddress ? { name: null, address: message.fromAddress } : null, subject: message.subject ?? "", text: message.bodyText ?? "" })
+    : null;
+  if (!client || !enquiry) return { ok: false, error: "Enquiry not found" };
+
+  const values = propertyValuesFromEnquiry(enquiry);
+  const rental = values.listingType === "rental";
+  const listed = await db.select().from(properties);
+  let property = listed.find((item) => isEnquiredProperty(enquiry, item));
+  if (!property) {
+    [property] = await db.insert(properties).values({ ...values, status: rental ? "rented" : "available" }).returning();
+    await dispatchWorkflowEvent({ trigger: "property.created", property });
+  }
+
+  const status = rental ? "renting" : "interested";
+  const [link] = await db
+    .insert(clientProperties)
+    .values({ clientId, propertyId: property.id, status })
+    .onConflictDoUpdate({ target: [clientProperties.clientId, clientProperties.propertyId], set: { status, updatedAt: new Date() } })
+    .returning();
+  await logActivity({
+    clientId,
+    type: "property_linked",
+    title: `Property linked: ${property.title}`,
+    body: CLIENT_PROPERTY_STATUSES.find((s) => s.key === status)?.label,
+    metadata: { propertyId: property.id, status },
+  });
+  await dispatchWorkflowEvent({ trigger: "property.linked", client, property, link });
+  revalidateClient(clientId);
   revalidatePath(`/properties/${property.id}`);
   revalidatePath("/properties");
   return { ok: true };

@@ -116,7 +116,7 @@ export async function findLinkedClients(propertyId: string, limit = 25): Promise
     .select({ client: clients, status: clientProperties.status })
     .from(clientProperties)
     .innerJoin(clients, eq(clientProperties.clientId, clients.id))
-    .where(and(eq(clientProperties.propertyId, propertyId), isNull(clients.archivedAt), notInArray(clientProperties.status, ["not_interested", "purchased"])))
+    .where(and(eq(clientProperties.propertyId, propertyId), isNull(clients.archivedAt), notInArray(clientProperties.status, ["not_interested", "purchased", "renting"])))
     .limit(limit);
   return rows.map((row) => ({ client: row.client, score: 0, reasons: [`marked ${row.status.replace(/_/g, " ")}`] }));
 }
