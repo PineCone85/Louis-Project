@@ -185,6 +185,11 @@ async function matchPeople(people: Person[], rentals: Property[], links: Link[],
  * people without an email address or who do not want emails. Counts rentals whose email is not prepared yet too.
  */
 export async function countOpenMatches(): Promise<number> {
+  return (await openMatchKeys()).length;
+}
+
+/** One stable key for each open match, so the phone summary can tell new ones from ones it already mentioned. */
+export async function openMatchKeys(): Promise<string[]> {
   const settings = await getSettings();
   const [people, rentals] = await Promise.all([loadPeople(settings), loadAvailableRentals()]);
   const links = await loadLinks(rentals.map((property) => property.id));
@@ -194,7 +199,7 @@ export async function countOpenMatches(): Promise<number> {
     if (!email || client.noSuggestions) continue;
     for (const { property, draft } of fitting) if (!draft || draft.status === "pending") open.add(`${email.toLowerCase()} ${property.id}`);
   }
-  return open.size;
+  return [...open];
 }
 
 /**

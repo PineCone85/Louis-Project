@@ -4,6 +4,7 @@ import { autoReplyLog, autoReplyRules, templates, type AutoReplyRule, type Clien
 import { isWithinBusinessHours, isWithinWeeklyWindow } from "@/lib/business-hours";
 import { logActivity } from "@/lib/messaging/activity";
 import { moveToContactedAfterReply } from "@/lib/messaging/enquiry-stages";
+import { alertReplyFailed } from "@/lib/push/send";
 import { propertyFromMessage } from "@/lib/email/property24";
 import { renderTemplate, withSignature } from "./render";
 
@@ -180,6 +181,7 @@ export async function evaluateAutoReply(ctx: AutoReplyContext): Promise<AutoRepl
       return { sent: true };
     } catch (error) {
       console.error(`[auto-reply] Rule "${rule.name}" failed:`, error);
+      await alertReplyFailed(ctx.message.clientId ?? ctx.client?.id ?? null);
       return { sent: false, reason: `Rule "${rule.name}" matched but sending failed: ${error instanceof Error ? error.message : String(error)}` };
     }
   }

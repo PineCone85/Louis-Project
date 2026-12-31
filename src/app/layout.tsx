@@ -9,6 +9,10 @@ const serif = Instrument_Serif({ subsets: ["latin"], weight: "400", style: ["nor
 export const metadata: Metadata = {
   title: { default: APP_NAME, template: `%s · ${APP_NAME}` },
   description: "Real estate client relationship management.",
+  // Lets Foyer be added to a phone's home screen, which an iPhone needs before it can show notifications.
+  manifest: "/manifest.webmanifest",
+  icons: { icon: "/icon-192.png", apple: "/icon-180.png" },
+  appleWebApp: { capable: true, title: APP_NAME },
   robots: { index: false, follow: false },
 };
 

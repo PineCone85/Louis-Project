@@ -3,6 +3,7 @@ import { safeEqual } from "@/lib/crypto";
 import { syncEmailAccounts } from "@/lib/email/sync";
 import { env } from "@/lib/env";
 import { processPendingProperty24Replies } from "@/lib/messaging/property24-replies";
+import { alertMailboxDown, sendDueSummary } from "@/lib/push/summary";
 import { runScheduledWorkflows } from "@/lib/workflows/scheduled";
 
 export const maxDuration = 60;
@@ -24,5 +25,10 @@ export async function GET(request: NextRequest) {
     console.error("[property24] pending replies failed:", error);
     return null;
   });
-  return NextResponse.json({ ...result, workflows, property24 });
+  const summary = await sendDueSummary().catch((error) => {
+    console.error("[push] summary failed:", error);
+    return null;
+  });
+  await alertMailboxDown().catch((error) => console.error("[push] mailbox alert failed:", error));
+  return NextResponse.json({ ...result, workflows, property24, summary });
 }
