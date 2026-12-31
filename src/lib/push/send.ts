@@ -29,6 +29,18 @@ function describeFailure(error: unknown, device: PushDevice): string {
   return error instanceof Error ? error.message.slice(0, 200) : "Unknown error";
 }
 
+const RETRY_AFTER_MS = 2_000;
+
+/** A first attempt can fail in passing, as it did on a phone that had only just signed up. A repeat replaces the same message (same tag). */
+async function withRetry(send: () => Promise<unknown>): Promise<void> {
+  try {
+    await send();
+  } catch {
+    await new Promise((resolve) => setTimeout(resolve, RETRY_AFTER_MS));
+    await send();
+  }
+}
+
 /** Sends to the given devices, or to all. Forgets devices that withdrew permission. Returns how many accepted it. */
 export async function sendPush(message: PushMessage, devices?: PushDevice[]): Promise<number> {
   const targets = devices ?? (await db.query.pushDevices.findMany());
@@ -39,12 +51,14 @@ export async function sendPush(message: PushMessage, devices?: PushDevice[]): Pr
   const results = await Promise.all(
     targets.map(async (device) => {
       try {
-        await sendNotification({ endpoint: device.endpoint, keys: { p256dh: device.p256dh, auth: device.auth } }, JSON.stringify(message), {
-          vapidDetails,
-          TTL,
-          urgency: "high",
-          timeout: 8_000,
-        });
+        await withRetry(() =>
+          sendNotification({ endpoint: device.endpoint, keys: { p256dh: device.p256dh, auth: device.auth } }, JSON.stringify(message), {
+            vapidDetails,
+            TTL,
+            urgency: "high",
+            timeout: 8_000,
+          }),
+        );
         if (device.lastError) await db.update(pushDevices).set({ lastError: null }).where(eq(pushDevices.id, device.id));
         return true;
       } catch (error) {
