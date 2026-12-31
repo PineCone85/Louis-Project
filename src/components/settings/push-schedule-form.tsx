@@ -25,7 +25,7 @@ export function PushScheduleForm({ times, saturdayTimes, alertFailures }: { time
     <Panel title="When to notify you">
       <form action={action} className="space-y-5 text-[13px]">
         <TimeRow label="Monday to Friday" name="time" times={times} slots={4} />
-        <TimeRow label="Saturday" name="saturdayTime" times={saturdayTimes} slots={2} />
+        <TimeRow label="Saturday" name="saturdayTime" times={saturdayTimes} slots={1} />
         <p className="text-[12px] text-ink-faint">
           You get one summary at each time. Nothing is sent when nothing is waiting, or when nothing was added since the last summary that day. Leave a box empty to use fewer times.
         </p>
@@ -36,7 +36,7 @@ export function PushScheduleForm({ times, saturdayTimes, alertFailures }: { time
           <input type="checkbox" name="alertFailures" defaultChecked={alertFailures} className="checkbox mt-0.5" />
           <span>
             <span className="font-medium text-ink">Tell me straight away when something fails</span>
-            <span className="block text-ink-muted">An automatic reply that did not go out, or a mailbox Foyer has not been able to read for half an hour. This can come at any time, except on Sundays.</span>
+            <span className="block text-ink-muted">An automatic reply that did not go out, or a mailbox Foyer has not been able to read for half an hour. This can come at any time from Monday to Friday. At the weekend it waits for the next summary.</span>
           </span>
         </label>
         <div className="flex items-center gap-3">

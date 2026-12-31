@@ -85,6 +85,13 @@
       "when": 1798698433445,
       "tag": "0011_push_notifications",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1798698963212,
+      "tag": "0012_saturday_summary_time",
+      "breakpoints": true
     }
   ]
 }

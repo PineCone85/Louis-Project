@@ -23,7 +23,9 @@ describe("break-time summaries", () => {
       expect(dueSlot(sunday, { times: [`${String(hour).padStart(2, "0")}:00`], saturdayTimes: [] }, tz)).toBeNull();
       expect(isQuietTime(sunday, config, tz)).toBe(true);
     }
-    expect(quiet("2027-01-02T21:59:00Z")).toBe(false); // Saturday 23:59
+    expect(quiet("2027-01-01T21:59:00Z")).toBe(false); // Friday 23:59
+    expect(quiet("2027-01-01T22:00:00Z")).toBe(true); // Saturday 00:00: only the summary comes
+    expect(quiet("2027-01-02T21:59:00Z")).toBe(true);
     expect(quiet("2027-01-04T07:59:00Z")).toBe(true); // Monday 09:59, before the 10:00 summary
     expect(quiet("2027-01-04T08:00:00Z")).toBe(false);
     // A phone that is off late on Saturday does not get the message on Sunday.

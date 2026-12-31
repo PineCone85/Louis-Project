@@ -493,7 +493,7 @@ export const pushConfig = pgTable("push_config", {
   privateKeyEnc: text("private_key_enc").notNull(),
   /** Local times ("HH:MM") of the summaries on Monday to Friday, and on Saturday. There are never any on Sunday. */
   times: jsonb("times").$type<string[]>().notNull().default(sql`'["08:00","13:00","17:30"]'::jsonb`),
-  saturdayTimes: jsonb("saturday_times").$type<string[]>().notNull().default(sql`'["08:00"]'::jsonb`),
+  saturdayTimes: jsonb("saturday_times").$type<string[]>().notNull().default(sql`'["09:00"]'::jsonb`),
   /** Send a message straight away when an automatic reply fails or a mailbox cannot be read. */
   alertFailures: boolean("alert_failures").notNull().default(true),
   /** The mailbox outage that was reported last, so each one is reported once. */

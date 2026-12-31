@@ -1,0 +1,2 @@
+ALTER TABLE "push_config" ALTER COLUMN "saturday_times" SET DEFAULT '["09:00"]'::jsonb;--> statement-breakpoint
+UPDATE "push_config" SET "saturday_times" = '["09:00"]'::jsonb WHERE "saturday_times" = '["08:00"]'::jsonb;

@@ -21,12 +21,12 @@ export function dueSlot(now: Date, config: Times, timezone: string): string | nu
 }
 
 /**
- * Sunday is the agent's family day: nothing is sent, failures included. What happened then is held for Monday's
- * first summary rather than sent just after midnight.
+ * When a failure is not reported straight away. Sunday is the agent's family day and on Saturday only the summary
+ * comes, so weekend failures are held for the next summary. On Monday that is the first one, not just after midnight.
  */
 export function isQuietTime(now: Date, config: Times, timezone: string): boolean {
   const p = zonedParts(now, timezone);
-  if (p.weekday === SUNDAY) return true;
+  if (p.weekday === SATURDAY || p.weekday === SUNDAY) return true;
   const first = [...config.times].sort()[0];
   return p.weekday === 1 && first !== undefined && p.hour * 60 + p.minute < toMinutes(first);
 }
