@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { addPushDeviceAction, removePushDeviceAction } from "@/lib/actions/push";
+import { addPushDeviceAction, removePushDeviceAction, testPushDeviceAction } from "@/lib/actions/push";
+import { ActionButton } from "@/components/ui/form-controls";
 import { Panel } from "@/components/ui/primitives";
 
-type Device = { id: string; endpoint: string; label: string; added: string };
+type Device = { id: string; endpoint: string; label: string; lastError: string | null; added: string };
 type Support = "checking" | "ready" | "needs_home_screen" | "unsupported";
 
 function isAppleMobile(): boolean {
@@ -110,10 +111,16 @@ export function PushDevices({ publicKey, devices }: { publicKey: string; devices
                   <span className="text-ink-muted">
                     {device === thisDevice ? " · this device" : ""} · added {device.added}
                   </span>
+                  {device.lastError ? <span className="block text-[12px] text-danger">Last message failed: {device.lastError}</span> : null}
                 </span>
-                <button type="button" className="btn" disabled={busy} onClick={() => void remove(device)}>
-                  Turn off
-                </button>
+                <span className="flex flex-wrap items-center justify-end gap-2">
+                  <ActionButton action={() => testPushDeviceAction(device.id)} pendingText="Sending…" successText="Sent">
+                    Send test
+                  </ActionButton>
+                  <button type="button" className="btn" disabled={busy} onClick={() => void remove(device)}>
+                    Turn off
+                  </button>
+                </span>
               </li>
             ))}
           </ul>

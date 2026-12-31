@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildSummary, dueSlot, isQuietTime, secondsToLive, type WaitingItem } from "@/lib/push/schedule";
+import { buildSummary, dueSlot, isQuietTime, pushSubject, secondsToLive, type WaitingItem } from "@/lib/push/schedule";
 
 const config = { times: ["10:00", "13:00"], saturdayTimes: ["08:00"] };
 const at = (iso: string) => dueSlot(new Date(iso), config, "Africa/Johannesburg");
@@ -51,5 +51,14 @@ describe("break-time summaries", () => {
     expect(buildSummary(items.slice(0, 2), last, "2026-12-31 13:00")).toBeNull();
     expect(buildSummary([...items, { kind: "client", key: "a2" }], last, "2026-12-31 13:00")).not.toBeNull();
     expect(buildSummary(items, last, "2027-01-01 10:00")).not.toBeNull();
+  });
+
+  it("name a contact address that push services accept, whatever the app address is set to", () => {
+    const host = "foyer.example.com";
+    expect(pushSubject("https://foyer.example.com", undefined)).toBe("https://foyer.example.com");
+    for (const wrong of ["http://localhost:3000", "https://localhost:3000", "foyer.example.com", ""]) {
+      expect(pushSubject(wrong, host)).toBe("https://foyer.example.com");
+      expect(pushSubject(wrong, undefined)).toBe("mailto:foyer@example.com");
+    }
   });
 });

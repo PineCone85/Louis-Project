@@ -38,6 +38,19 @@ export function secondsToLive(now: Date, timezone: string): number {
   return p.weekday === SATURDAY ? Math.min(limit, 24 * 60 * 60 - (p.hour * 3600 + p.minute * 60 + p.second)) : limit;
 }
 
+/**
+ * The contact address push services require. They refuse anything but https: or mailto:, so an app address that
+ * is missing its https:// or still says localhost must not be used, or no message would ever be sent.
+ */
+export function pushSubject(appUrl: string, productionHost: string | undefined): string {
+  for (const candidate of [appUrl, productionHost && `https://${productionHost}`]) {
+    if (!candidate || !URL.canParse(candidate)) continue;
+    const url = new URL(candidate);
+    if (url.protocol === "https:" && url.hostname !== "localhost") return url.origin;
+  }
+  return "mailto:foyer@example.com";
+}
+
 export type WaitingKind = "mailbox" | "prospect" | "match" | "client" | "followUp" | "answered";
 /** `key` changes when there is something new about the same person, such as another message. */
 export type WaitingItem = { kind: WaitingKind; key: string };

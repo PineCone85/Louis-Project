@@ -15,7 +15,7 @@ export default async function NotificationSettingsPage() {
       <div className="max-w-3xl space-y-6">
         <PushDevices
           publicKey={config.publicKey}
-          devices={devices.map((d) => ({ id: d.id, endpoint: d.endpoint, label: d.label, added: formatDate(d.createdAt, settings.timezone) }))}
+          devices={devices.map((d) => ({ id: d.id, endpoint: d.endpoint, label: d.label, lastError: d.lastError, added: formatDate(d.createdAt, settings.timezone) }))}
         />
         <PushScheduleForm times={config.times} saturdayTimes={config.saturdayTimes} alertFailures={config.alertFailures} />
       </div>
