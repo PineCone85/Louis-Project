@@ -472,6 +472,37 @@ export const whatsappAccounts = pgTable(
   (t) => [uniqueIndex("whatsapp_accounts_phone_number_idx").on(t.phoneNumberId)],
 );
 
+/** Phones and browsers that agreed to receive notifications (Web Push). */
+export const pushDevices = pgTable(
+  "push_devices",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    endpoint: text("endpoint").notNull(),
+    p256dh: text("p256dh").notNull(),
+    auth: text("auth").notNull(),
+    label: text("label").notNull().default(""),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("push_devices_endpoint_idx").on(t.endpoint)],
+);
+
+/** Single row: when summaries go out, what the last one covered, and the key pair that signs them. */
+export const pushConfig = pgTable("push_config", {
+  id: integer("id").primaryKey().default(1),
+  publicKey: text("public_key").notNull(),
+  privateKeyEnc: text("private_key_enc").notNull(),
+  /** Local times ("HH:MM") of the summaries on Monday to Friday, and on Saturday. There are never any on Sunday. */
+  times: jsonb("times").$type<string[]>().notNull().default(sql`'["08:00","13:00","17:30"]'::jsonb`),
+  saturdayTimes: jsonb("saturday_times").$type<string[]>().notNull().default(sql`'["08:00"]'::jsonb`),
+  /** Send a message straight away when an automatic reply fails or a mailbox cannot be read. */
+  alertFailures: boolean("alert_failures").notNull().default(true),
+  /** The mailbox outage that was reported last, so each one is reported once. */
+  lastOutage: text("last_outage"),
+  /** The last summary time that was handled, such as "2026-12-31 13:00", and the items waiting then. */
+  lastSlot: text("last_slot"),
+  lastKeys: jsonb("last_keys").$type<string[]>().notNull().default(sql`'[]'::jsonb`),
+});
+
 export const loginAttempts = pgTable("login_attempts", {
   key: text("key").primaryKey(),
   failedCount: integer("failed_count").notNull().default(0),
@@ -496,4 +527,6 @@ export type Workflow = typeof workflows.$inferSelect;
 export type NewWorkflow = typeof workflows.$inferInsert;
 export type WorkflowRun = typeof workflowRuns.$inferSelect;
 export type MessageDraft = typeof messageDrafts.$inferSelect;
+export type PushDevice = typeof pushDevices.$inferSelect;
+export type PushConfig = typeof pushConfig.$inferSelect;
 export type WhatsAppAccount = typeof whatsappAccounts.$inferSelect;

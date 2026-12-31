@@ -8,6 +8,7 @@ const ITEMS = [
   { href: "/settings", label: "Profile" },
   { href: "/settings/email", label: "Email accounts" },
   { href: "/settings/whatsapp", label: "WhatsApp" },
+  { href: "/settings/notifications", label: "Notifications" },
   { href: "/settings/templates", label: "Templates" },
   { href: "/settings/auto-replies", label: "Automatic replies" },
   { href: "/settings/workflows", label: "Workflows" },

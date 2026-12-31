@@ -178,6 +178,7 @@ Settings > Workflows lets you automate almost anything in Foyer with "when X hap
 - **Drafts:** AI-written messages are never sent automatically. They land on the **Drafts** page with the reason they were written and a "check before sending" note; edit, send or dismiss each one.
 - **Recipes** give you one-click starting points, for example "New listing → AI drafts for matching clients". The matcher scores clients on budget, preferred areas, bedrooms and requested features.
 - Time-based triggers (follow-up due, gone quiet) are checked whenever messages are synced, including by the cron job. Every run is logged with what each step did.
+- Phone notifications (**Settings > Notifications**) use Web Push. The cron endpoint sends one summary at each chosen time and reports failed replies and unreadable mailboxes straight away; nothing is ever sent on a Sunday. The signing keys are created on first use and stored encrypted in the database, so there is no environment variable to set.
 
 ## New rentals for people who did not rent
 

@@ -7,7 +7,7 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
   // Node-only mail libraries are loaded from node_modules at runtime rather than bundled.
-  serverExternalPackages: ["pg", "imapflow", "mailparser", "nodemailer"],
+  serverExternalPackages: ["pg", "imapflow", "mailparser", "nodemailer", "web-push"],
   async headers() {
     return [
       {
