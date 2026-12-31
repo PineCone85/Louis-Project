@@ -5,7 +5,7 @@ import { db } from "@/lib/db";
 import { pushConfig, pushDevices, type PushConfig, type PushDevice } from "@/lib/db/schema";
 import { env } from "@/lib/env";
 import { getSettings } from "@/lib/queries/settings";
-import { isQuietTime, secondsToLive } from "./schedule";
+import { isQuietTime, pushSubject, secondsToLive } from "./schedule";
 
 /** The single configuration row. The signing keys are made on first use, so no environment variable is needed. */
 export async function getPushConfig(): Promise<PushConfig> {
@@ -23,13 +23,19 @@ export async function getPushConfig(): Promise<PushConfig> {
 
 export type PushMessage = { title: string; body: string; url: string; /** A newer message with the same tag replaces the older one. */ tag: string };
 
+/** The reason in words the agent can read out, such as "fcm.googleapis.com answered 403: ...". Leaves out the device's secret address. */
+function describeFailure(error: unknown, device: PushDevice): string {
+  if (error instanceof WebPushError) return `${new URL(device.endpoint).host} answered ${error.statusCode}: ${error.body.trim().slice(0, 200) || "no explanation"}`;
+  return error instanceof Error ? error.message.slice(0, 200) : "Unknown error";
+}
+
 /** Sends to the given devices, or to all. Forgets devices that withdrew permission. Returns how many accepted it. */
 export async function sendPush(message: PushMessage, devices?: PushDevice[]): Promise<number> {
   const targets = devices ?? (await db.query.pushDevices.findMany());
   if (targets.length === 0) return 0;
   const [config, settings] = await Promise.all([getPushConfig(), getSettings()]);
   const TTL = secondsToLive(new Date(), settings.timezone);
-  const vapidDetails = { subject: env.appUrl, publicKey: config.publicKey, privateKey: decryptSecret(config.privateKeyEnc) };
+  const vapidDetails = { subject: pushSubject(env.appUrl, process.env.VERCEL_PROJECT_PRODUCTION_URL), publicKey: config.publicKey, privateKey: decryptSecret(config.privateKeyEnc) };
   const results = await Promise.all(
     targets.map(async (device) => {
       try {
@@ -39,12 +45,14 @@ export async function sendPush(message: PushMessage, devices?: PushDevice[]): Pr
           urgency: "high",
           timeout: 8_000,
         });
+        if (device.lastError) await db.update(pushDevices).set({ lastError: null }).where(eq(pushDevices.id, device.id));
         return true;
       } catch (error) {
         if (error instanceof WebPushError && (error.statusCode === 404 || error.statusCode === 410)) {
           await db.delete(pushDevices).where(eq(pushDevices.id, device.id));
         } else {
           console.error(`[push] could not notify ${device.label || device.id}:`, error);
+          await db.update(pushDevices).set({ lastError: describeFailure(error, device) }).where(eq(pushDevices.id, device.id));
         }
         return false;
       }

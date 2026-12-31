@@ -481,6 +481,8 @@ export const pushDevices = pgTable(
     p256dh: text("p256dh").notNull(),
     auth: text("auth").notNull(),
     label: text("label").notNull().default(""),
+    /** Why the last message to this device failed; cleared when one gets through. */
+    lastError: text("last_error"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [uniqueIndex("push_devices_endpoint_idx").on(t.endpoint)],

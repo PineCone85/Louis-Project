@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireSession } from "@/lib/auth/session";
 import { db } from "@/lib/db";
-import { pushConfig, pushDevices } from "@/lib/db/schema";
+import { pushConfig, pushDevices, type PushDevice } from "@/lib/db/schema";
 import { getPushConfig, sendPush } from "@/lib/push/send";
 import { formBoolean, formList, type ActionResult } from "@/lib/validation";
 
@@ -23,9 +23,21 @@ export async function addPushDeviceAction(input: z.infer<typeof deviceSchema>): 
   if (!parsed.success) return { ok: false, error: "This browser gave Foyer an address it cannot use." };
   const { endpoint, ...rest } = parsed.data;
   const [device] = await db.insert(pushDevices).values({ endpoint, ...rest }).onConflictDoUpdate({ target: pushDevices.endpoint, set: rest }).returning();
+  return sendTest(device);
+}
+
+async function sendTest(device: PushDevice): Promise<ActionResult> {
   const sent = await sendPush({ title: "Foyer notifications are on", body: "This is a test. Summaries come at the times in Settings.", url: "/settings/notifications", tag: "test" }, [device]);
   revalidatePath("/settings/notifications");
-  return sent > 0 ? { ok: true } : { ok: false, error: "The device was added, but the test message could not be sent. Turn it off and on again." };
+  if (sent > 0) return { ok: true };
+  const after = await db.query.pushDevices.findFirst({ where: eq(pushDevices.id, device.id) });
+  return { ok: false, error: after ? `The test message could not be sent. ${after.lastError ?? ""}`.trim() : "This device no longer accepts messages from Foyer. Turn it on again." };
+}
+
+export async function testPushDeviceAction(id: string): Promise<ActionResult> {
+  await requireSession();
+  const device = await db.query.pushDevices.findFirst({ where: eq(pushDevices.id, id) });
+  return device ? sendTest(device) : { ok: false, error: "This device is no longer on the list. Turn it on again." };
 }
 
 export async function removePushDeviceAction(id: string): Promise<void> {
