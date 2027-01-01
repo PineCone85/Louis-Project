@@ -120,6 +120,13 @@
       "when": 1798831231648,
       "tag": "0016_new_enquiry_wording",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1798840567528,
+      "tag": "0017_listing_link_in_whatsapp",
+      "breakpoints": true
     }
   ]
 }
