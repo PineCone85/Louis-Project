@@ -20,6 +20,8 @@ function revalidate() {
   revalidatePath("/", "layout");
 }
 
+const newWebhookToken = () => encryptSecret(randomBytes(24).toString("base64url"));
+
 /** Checks the key with SendPulse and stores it encrypted. A new connection starts switched off. */
 export async function connectSendPulseAction(_prev: ActionResult, formData: FormData): Promise<ActionResult> {
   await requireSession();
@@ -49,13 +51,23 @@ export async function connectSendPulseAction(_prev: ActionResult, formData: Form
         provider: "sendpulse",
         wabaId: "",
         coexistence: true,
-        webhookTokenEnc: encryptSecret(randomBytes(24).toString("base64url")),
+        webhookTokenEnc: newWebhookToken(),
       });
     }
     await addStarterReplies();
   } catch (error) {
     return { ok: false, error: error instanceof Error ? error.message : "SendPulse could not be connected." };
   }
+  revalidate();
+  return { ok: true };
+}
+
+/** Replaces the secret in the webhook address, for when the old address was seen by someone else. The old one stops working at once. */
+export async function renewSendPulseWebhookAction(): Promise<ActionResult> {
+  await requireSession();
+  const account = await getSendPulseAccount();
+  if (!account) return { ok: false, error: "SendPulse is no longer connected." };
+  await db.update(whatsappAccounts).set({ webhookTokenEnc: newWebhookToken(), updatedAt: new Date() }).where(eq(whatsappAccounts.id, account.id));
   revalidate();
   return { ok: true };
 }

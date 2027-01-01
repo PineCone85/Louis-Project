@@ -1,7 +1,7 @@
 "use client";
 
 import { startTransition, useActionState, useState } from "react";
-import { checkSendPulseAction, connectSendPulseAction, saveSendPulseAction } from "@/lib/actions/sendpulse";
+import { checkSendPulseAction, connectSendPulseAction, renewSendPulseWebhookAction, saveSendPulseAction } from "@/lib/actions/sendpulse";
 import type { WhatsAppMode, WhatsAppProspects } from "@/lib/db/schema";
 import type { ActionResult } from "@/lib/validation";
 import { CopyField } from "@/components/ui/copy-field";
@@ -133,6 +133,15 @@ export function SendPulsePanel(props: SendPulsePanelProps) {
           <p className="label">Answer within seconds (optional)</p>
           <p className="text-ink-muted">Without this, Foyer looks for new messages every time its background timer runs. Paste this address in SendPulse under Bot settings, Webhooks, and choose only incoming messages. Treat it like a password.</p>
           <CopyField value={props.webhookUrl} label="webhook address" />
+          <ActionButton
+            className="btn-secondary btn-sm"
+            action={renewSendPulseWebhookAction}
+            pendingText="Replacing…"
+            successText="This is the new address. The old one no longer works."
+            confirmText="Make a new address? The old one stops working at once. If SendPulse already has the old address, paste the new one there."
+          >
+            Make a new address
+          </ActionButton>
         </div>
 
         <details className="border-t border-line pt-4">
