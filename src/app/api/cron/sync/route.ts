@@ -4,6 +4,7 @@ import { syncEmailAccounts } from "@/lib/email/sync";
 import { env } from "@/lib/env";
 import { processPendingProperty24Replies } from "@/lib/messaging/property24-replies";
 import { alertMailboxDown, sendDueSummary } from "@/lib/push/summary";
+import { syncSendPulse } from "@/lib/sendpulse/sync";
 import { runScheduledWorkflows } from "@/lib/workflows/scheduled";
 
 export const maxDuration = 60;
@@ -16,7 +17,7 @@ export async function GET(request: NextRequest) {
   if (!secret || !safeEqual(secret, provided)) {
     return NextResponse.json({ error: "Unauthorised" }, { status: 401 });
   }
-  const result = await syncEmailAccounts({ reason: "cron", budgetMs: 50_000 });
+  const [result, whatsapp] = await Promise.all([syncEmailAccounts({ reason: "cron", budgetMs: 50_000 }), syncSendPulse()]);
   const workflows = await runScheduledWorkflows().catch((error) => {
     console.error("[workflows] scheduled check failed:", error);
     return null;
@@ -30,5 +31,5 @@ export async function GET(request: NextRequest) {
     return null;
   });
   await alertMailboxDown().catch((error) => console.error("[push] mailbox alert failed:", error));
-  return NextResponse.json({ ...result, workflows, property24, summary });
+  return NextResponse.json({ ...result, whatsapp, workflows, property24, summary });
 }

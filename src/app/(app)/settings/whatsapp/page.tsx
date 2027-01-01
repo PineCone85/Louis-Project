@@ -1,10 +1,14 @@
 import { CheckCircle2, Circle, MessageCircle } from "lucide-react";
+import { describeHours } from "@/lib/business-hours";
+import { decryptSecret } from "@/lib/crypto";
+import { formatPhoneLocal } from "@/lib/phone";
 import { env } from "@/lib/env";
 import { formatDateTime } from "@/lib/format";
 import { disconnectWhatsAppAction, registerWhatsAppNumberAction, resubscribeWhatsAppAction } from "@/lib/actions/whatsapp";
 import { getSettings } from "@/lib/queries/settings";
 import { environmentCredentials, listWhatsAppAccounts, listWhatsAppSenders, type WhatsAppCredentials } from "@/lib/whatsapp/accounts";
 import { getPhoneNumberInfo, listApprovedTemplates, type PhoneNumberInfo } from "@/lib/whatsapp/client";
+import { ConnectSendPulse, SendPulsePanel } from "@/components/settings/sendpulse-panel";
 import { ConnectWhatsApp } from "@/components/settings/connect-whatsapp";
 import { RegisterPinForm } from "@/components/settings/register-pin-form";
 import { CopyField } from "@/components/ui/copy-field";
@@ -38,7 +42,10 @@ function StatusPill({ tone, children }: { tone: "ok" | "warn" | "danger" | "off"
 }
 
 export default async function WhatsAppSettingsPage() {
-  const [accounts, senders, settings] = await Promise.all([listWhatsAppAccounts(), listWhatsAppSenders(), getSettings()]);
+  const [everyAccount, everySender, settings] = await Promise.all([listWhatsAppAccounts(), listWhatsAppSenders(), getSettings()]);
+  const sendpulse = everyAccount.find((a) => a.provider === "sendpulse") ?? null;
+  const accounts = everyAccount.filter((a) => a.provider === "meta");
+  const senders = everySender.filter((s) => s.provider === "meta");
   const statuses = new Map(await Promise.all(senders.map(async (s) => [s.phoneNumberId, await numberStatus(s)] as const)));
   const environment = environmentCredentials();
   const environmentOnly = environment && !accounts.some((a) => a.phoneNumberId === environment.phoneNumberId) ? environment : null;
@@ -54,7 +61,8 @@ export default async function WhatsAppSettingsPage() {
     },
     { name: "WHATSAPP_VERIFY_TOKEN", ok: Boolean(env.whatsapp.verifyToken), help: "Any random string; enter the same value when registering the webhook below." },
   ];
-  const totalNumbers = accounts.length + (environmentOnly ? 1 : 0);
+  const metaNumbers = accounts.length + (environmentOnly ? 1 : 0);
+  const totalNumbers = metaNumbers + (sendpulse ? 1 : 0);
 
   return (
     <PageBody>
@@ -74,14 +82,12 @@ export default async function WhatsAppSettingsPage() {
               <StatusPill tone="ok">
                 {totalNumbers} number{totalNumbers === 1 ? "" : "s"} connected
               </StatusPill>
-            ) : env.whatsapp.signupConfigured ? (
-              <StatusPill tone="off">Not connected</StatusPill>
             ) : (
-              <StatusPill tone="warn">Setup needed</StatusPill>
+              <StatusPill tone="off">Not connected</StatusPill>
             )}
           </div>
 
-          {totalNumbers > 0 ? (
+          {metaNumbers > 0 ? (
             <ul className="divide-y divide-line border-t border-line">
               {accounts.map((account) => {
                 const status = statuses.get(account.phoneNumberId);
@@ -164,7 +170,26 @@ export default async function WhatsAppSettingsPage() {
           ) : null}
         </section>
 
-        <Panel title={totalNumbers > 0 ? "Connect another number" : "Connect your WhatsApp"}>
+        {sendpulse ? (
+          <SendPulsePanel
+            number={formatPhoneLocal(sendpulse.displayPhoneNumber) || "WhatsApp number"}
+            name={sendpulse.verifiedName}
+            mode={sendpulse.mode}
+            prospects={sendpulse.prospects}
+            testPhones={sendpulse.testPhones.map(formatPhoneLocal)}
+            lastCheck={sendpulse.syncedAt ? formatDateTime(sendpulse.syncedAt, settings.timezone) : null}
+            lastError={sendpulse.lastError}
+            webhookUrl={`${env.appUrl}/api/webhooks/sendpulse/${sendpulse.webhookTokenEnc ? decryptSecret(sendpulse.webhookTokenEnc) : ""}`}
+            hours={describeHours(settings.businessHours)}
+            disconnect={disconnectWhatsAppAction.bind(null, sendpulse.id)}
+          />
+        ) : (
+          <ConnectSendPulse />
+        )}
+
+        <details className="space-y-6" open={metaNumbers > 0}>
+          <summary className="cursor-pointer text-[13px] text-ink-muted">Connect directly through Meta instead (needs a verified business)</summary>
+        <Panel title={metaNumbers > 0 ? "Connect another number" : "Connect your WhatsApp"}>
           {env.whatsapp.signupConfigured ? (
             <ConnectWhatsApp appId={env.whatsapp.appId!} configId={env.whatsapp.signupConfigId!} apiVersion={env.whatsapp.apiVersion} />
           ) : (
@@ -222,6 +247,7 @@ export default async function WhatsAppSettingsPage() {
             </p>
           </div>
         </Panel>
+        </details>
       </div>
     </PageBody>
   );

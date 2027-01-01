@@ -1,6 +1,6 @@
 import { and, asc, desc, eq, isNotNull } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { messages, whatsappAccounts, type WhatsAppAccount } from "@/lib/db/schema";
+import { messages, whatsappAccounts, type Settings, type WhatsAppAccount, type WhatsAppProvider } from "@/lib/db/schema";
 import { decryptSecret, encryptSecret } from "@/lib/crypto";
 import { env } from "@/lib/env";
 
@@ -12,6 +12,7 @@ export type WhatsAppCredentials = {
   /** The whatsapp_accounts row, or null for the number configured through the environment. */
   accountId: string | null;
   displayPhoneNumber: string | null;
+  provider: WhatsAppProvider;
 };
 
 export async function listWhatsAppAccounts(): Promise<WhatsAppAccount[]> {
@@ -29,6 +30,7 @@ function fromAccount(account: WhatsAppAccount): WhatsAppCredentials {
     accessToken: decryptSecret(account.accessTokenEnc),
     accountId: account.id,
     displayPhoneNumber: account.displayPhoneNumber,
+    provider: account.provider,
   };
 }
 
@@ -37,7 +39,7 @@ export function environmentCredentials(): WhatsAppCredentials | null {
   const phoneNumberId = env.whatsapp.phoneNumberId;
   const accessToken = env.whatsapp.accessToken;
   if (!phoneNumberId || !accessToken) return null;
-  return { phoneNumberId, wabaId: env.whatsapp.businessAccountId ?? null, accessToken, accountId: null, displayPhoneNumber: null };
+  return { phoneNumberId, wabaId: env.whatsapp.businessAccountId ?? null, accessToken, accountId: null, displayPhoneNumber: null, provider: "meta" };
 }
 
 /** Credentials for a business number, whether it was connected in the app or through the environment. */
@@ -61,6 +63,32 @@ export async function whatsAppAvailable(): Promise<boolean> {
   if (environmentCredentials()) return true;
   const [row] = await db.select({ id: whatsappAccounts.id }).from(whatsappAccounts).limit(1);
   return Boolean(row);
+}
+
+/**
+ * True when someone who writes on WhatsApp gets an automatic reply there, so that a Property24 email reply can wait
+ * for it. A SendPulse number that is switched off or being tested answers nobody, and must not hold up the emails.
+ */
+export async function whatsAppAnswersEnquiries(settings: Pick<Settings, "whatsappAutoRepliesEnabled">): Promise<boolean> {
+  if (environmentCredentials()) return true;
+  return (await listWhatsAppAccounts()).some((a) => a.provider === "meta" || (a.mode === "live" && settings.whatsappAutoRepliesEnabled));
+}
+
+export type ReplyGate = "open" | "live" | "test" | "blocked";
+
+/** Whether automatic messages may go to this person. Only SendPulse numbers have the off / test / live switch; others are "open". */
+export function replyGate(account: Pick<WhatsAppAccount, "provider" | "mode" | "testPhones"> | null, phone: string): ReplyGate {
+  if (!account || account.provider !== "sendpulse") return "open";
+  if (account.mode === "live") return "live";
+  return account.mode === "test" && account.testPhones.includes(phone) ? "test" : "blocked";
+}
+
+/** The gate of the number a message to this contact would go out from. */
+export async function replyGateFor(phone: string, phoneNumberId?: string | null): Promise<ReplyGate> {
+  if (env.demo) return "open";
+  const id = phoneNumberId ?? (await credentialsForContact(phone))?.phoneNumberId;
+  const account = id ? await db.query.whatsappAccounts.findFirst({ where: eq(whatsappAccounts.phoneNumberId, id) }) : null;
+  return replyGate(account ?? null, phone);
 }
 
 /**

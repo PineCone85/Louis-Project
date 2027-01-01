@@ -99,6 +99,13 @@
       "when": 1798701093731,
       "tag": "0013_push_last_error",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1798806999093,
+      "tag": "0014_sendpulse",
+      "breakpoints": true
     }
   ]
 }

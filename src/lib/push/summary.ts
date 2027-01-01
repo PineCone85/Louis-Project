@@ -1,6 +1,6 @@
 import { and, eq, ilike, isNotNull, isNull, lte, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { autoReplyLog, clients, emailAccounts, messages, pushConfig, pushDevices } from "@/lib/db/schema";
+import { autoReplyLog, clients, emailAccounts, messages, pushConfig, pushDevices, whatsappAccounts } from "@/lib/db/schema";
 import { parseProperty24Enquiry } from "@/lib/email/property24";
 import { openMatchKeys } from "@/lib/messaging/rental-suggestions";
 import { NEW_ENQUIRY_STAGE } from "@/lib/pipeline";
@@ -11,13 +11,21 @@ import { getPushConfig, sendPush } from "./send";
 /** A mailbox that fails for longer than this is worth a message; shorter hiccups fix themselves. */
 const MAILBOX_DOWN_MS = 30 * 60_000;
 
-/** One key per mailbox that has been unreadable for a while. It stays the same until the mailbox works again. */
+/** One key per mailbox or WhatsApp number that has been unreadable for a while. It stays the same until the mailbox works again. */
 async function listOutages(now: Date): Promise<string[]> {
-  const failing = await db.select().from(emailAccounts).where(isNotNull(emailAccounts.lastSyncError));
+  const [failing, whatsapp] = await Promise.all([
+    db.select().from(emailAccounts).where(isNotNull(emailAccounts.lastSyncError)),
+    db.select().from(whatsappAccounts).where(and(eq(whatsappAccounts.provider, "sendpulse"), eq(whatsappAccounts.mode, "live"), isNotNull(whatsappAccounts.lastErrorAt))),
+  ]);
+  const silent = whatsapp
+    .map((row) => ({ id: row.id, since: row.syncedAt ?? row.modeChangedAt }))
+    .filter(({ since }) => now.getTime() - since.getTime() > MAILBOX_DOWN_MS)
+    .map(({ id, since }) => `whatsapp:${id}:${since.toISOString()}`);
   return failing
     .map((row) => ({ id: row.id, since: row.lastSyncAt ?? row.connectedAt }))
     .filter(({ since }) => now.getTime() - since.getTime() > MAILBOX_DOWN_MS)
     .map(({ id, since }) => `mailbox:${id}:${since.toISOString()}`)
+    .concat(silent)
     .sort();
 }
 
@@ -33,7 +41,13 @@ export async function alertMailboxDown(now = new Date()): Promise<boolean> {
     .where(and(eq(pushConfig.id, 1), sql`${pushConfig.lastOutage} is distinct from ${outage}`))
     .returning({ id: pushConfig.id });
   if (claimed.length === 0) return false;
-  const sent = await sendPush({ title: "Foyer cannot read your mailbox", body: "New enquiries are not being answered. Tap to see what is wrong.", url: "/settings/email", tag: "mailbox" });
+  const mailbox = outage.includes("mailbox:");
+  const sent = await sendPush({
+    title: mailbox ? "Foyer cannot read your mailbox" : "Foyer cannot read WhatsApp",
+    body: "New enquiries are not being answered. Tap to see what is wrong.",
+    url: mailbox ? "/settings/email" : "/settings/whatsapp",
+    tag: "mailbox",
+  });
   if (sent === 0) await db.update(pushConfig).set({ lastOutage: config.lastOutage }).where(eq(pushConfig.id, 1));
   return sent > 0;
 }
@@ -65,7 +79,7 @@ export async function listWaiting(now = new Date()): Promise<WaitingItem[]> {
     listOutages(now),
   ]);
 
-  const items: WaitingItem[] = outages.map((key) => ({ kind: "mailbox", key }));
+  const items: WaitingItem[] = outages.map((key) => ({ kind: key.startsWith("whatsapp:") ? "whatsapp" : "mailbox", key }));
   for (const row of filed) {
     items.push({ kind: row.answered ? "answered" : row.stage === NEW_ENQUIRY_STAGE ? "prospect" : "client", key: `client:${row.clientId}:${row.latest}` });
   }
@@ -88,7 +102,7 @@ export async function sendDueSummary(now = new Date()): Promise<SummaryOutcome> 
   if (!slot || slot === config.lastSlot) return "not_due";
 
   const items = await listWaiting(now);
-  const outage = items.filter((item) => item.kind === "mailbox").map((item) => item.key).join(" ");
+  const outage = items.filter((item) => item.kind === "mailbox" || item.kind === "whatsapp").map((item) => item.key).join(" ");
   const unchanged = config.lastSlot === null ? isNull(pushConfig.lastSlot) : eq(pushConfig.lastSlot, config.lastSlot);
   // Claim the slot before sending, so overlapping timer runs never send it twice.
   const claimed = await db

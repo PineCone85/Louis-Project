@@ -51,7 +51,17 @@ export async function graphRequest<T>(credentials: Pick<WhatsAppCredentials, "ac
 
 type SendResponse = { messages?: Array<{ id: string }>; contacts?: Array<{ wa_id: string }> };
 
+const SENDPULSE_PREFIX = "sendpulse:";
+export const sendPulseNumberId = (botId: string): string => `${SENDPULSE_PREFIX}${botId}`;
+export const botIdOf = (phoneNumberId: string): string => phoneNumberId.slice(SENDPULSE_PREFIX.length);
+
+const NO_TEMPLATES = "Foyer cannot start a conversation through SendPulse. Write to this person from WhatsApp on your phone.";
+
 export async function sendTextMessage(credentials: WhatsAppCredentials, toWaId: string, body: string): Promise<{ messageId: string }> {
+  if (credentials.provider === "sendpulse") {
+    const { sendSendPulseText } = await import("@/lib/sendpulse/client");
+    return sendSendPulseText(credentials.accessToken, botIdOf(credentials.phoneNumberId), toWaId, body);
+  }
   const json = await graphRequest<SendResponse>(credentials, `${credentials.phoneNumberId}/messages`, {
     method: "POST",
     body: JSON.stringify({
@@ -79,6 +89,7 @@ export async function sendTemplateMessage(
   toWaId: string,
   template: { name: string; language: string; components?: TemplateComponent[] },
 ): Promise<{ messageId: string }> {
+  if (credentials.provider === "sendpulse") throw new WhatsAppApiError(NO_TEMPLATES);
   const json = await graphRequest<SendResponse>(credentials, `${credentials.phoneNumberId}/messages`, {
     method: "POST",
     body: JSON.stringify({
@@ -149,6 +160,7 @@ export type MessageTemplate = {
 };
 
 export async function listApprovedTemplates(credentials: WhatsAppCredentials): Promise<MessageTemplate[]> {
+  if (credentials.provider === "sendpulse") throw new WhatsAppApiError(NO_TEMPLATES);
   const wabaId = credentials.wabaId;
   if (!wabaId) throw new WhatsAppApiError("The WhatsApp Business Account id of this number is not known (set WHATSAPP_BUSINESS_ACCOUNT_ID).");
   const json = await graphRequest<{ data?: MessageTemplate[] }>(
