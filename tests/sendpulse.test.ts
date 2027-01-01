@@ -32,6 +32,13 @@ describe("SendPulse answers", () => {
     expect(text({ data: { type: "audio", audio: { id: "x" } } })).toMatch(/^\[Voice message\]/);
   });
 
+  it("reads the example from SendPulse's reference", () => {
+    const raw = { id: "60c9d4b8e0f3b2a1c4d5e6f9", data: { message_id: "wamid.HBg", type: "text", text: { body: "hello" } }, type: "text", direction: 2, status: 3, channel: "echo", created_at: "2020-12-11T21:00:00.000Z" };
+    expect(parseMessage(raw)).toEqual({ id: "60c9d4b8e0f3b2a1c4d5e6f9", direction: "outbound", type: "text", text: "hello", source: "echo", status: "delivered", at: new Date("2020-12-11T21:00:00Z") });
+    expect(parseChat({ contact: { id: "c1", channel_data: { user_id: "ZA.1", phone: null, name: "Hidden" } }, inbox_last_message: null })).toBeNull();
+    expect(parseMessage({ ...raw, type: "revoke", data: [] })).toBeNull();
+  });
+
   it("skips chat events and describes what it cannot read without giving away the content", () => {
     expect(parseMessage({ ...base, type: "operator_note", data: { text: "private" } })).toBeNull();
     const odd = parseMessage({ ...base, data: { something: { secret: "082 000 0000" } } });
