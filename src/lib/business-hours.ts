@@ -40,3 +40,18 @@ export function isWithinWeeklyWindow(date: Date, window: WeeklyWindow, timezone:
   return at >= from || at < until; // wraps around the end of the week
 }
 
+
+/** The week in words, such as "Mon-Thu 09:00 - 17:30, Fri 08:30 - 13:00". */
+export function describeHours(hours: BusinessHours): string {
+  const names = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  const groups: Array<{ from: number; to: number; time: string }> = [];
+  for (const day of [1, 2, 3, 4, 5, 6, 0]) {
+    const open = hoursForDay(hours, day);
+    if (!open) continue;
+    const time = `${open.start} - ${open.end}`;
+    const last = groups.at(-1);
+    if (last && last.time === time && (last.to + 1) % 7 === day) last.to = day;
+    else groups.push({ from: day, to: day, time });
+  }
+  return groups.map((g) => `${names[g.from]}${g.from === g.to ? "" : `-${names[g.to]}`} ${g.time}`).join(", ") || "not set";
+}

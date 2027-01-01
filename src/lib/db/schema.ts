@@ -446,6 +446,10 @@ export const emailAccounts = pgTable(
   (t) => [uniqueIndex("email_accounts_provider_address_idx").on(t.provider, t.emailAddress)],
 );
 
+export type WhatsAppProvider = "meta" | "sendpulse";
+export type WhatsAppMode = "off" | "test" | "live";
+export type WhatsAppProspects = "property" | "all" | "never";
+
 /**
  * WhatsApp business numbers connected in the app through Meta's Embedded Signup. Each holds the
  * business integration token Meta issues for the customer's WhatsApp Business Account.
@@ -464,6 +468,21 @@ export const whatsappAccounts = pgTable(
     /** True when the number stays in use in the WhatsApp Business app on the agent's phone (coexistence). */
     coexistence: boolean("coexistence").notNull().default(false),
     registeredAt: timestamp("registered_at", { withTimezone: true }),
+    /**
+     * Who carries the messages. "meta": the Cloud API directly. "sendpulse": a SendPulse bot, for which
+     * phoneNumberId is "sendpulse:<bot id>", wabaId is empty and the token is a SendPulse API key.
+     */
+    provider: text("provider").$type<WhatsAppProvider>().notNull().default("meta"),
+    /** SendPulse only. "off": nothing is read or sent automatically. "test": only testPhones. "live": everyone. */
+    mode: text("mode").$type<WhatsAppMode>().notNull().default("off"),
+    /** Messages from before the last mode change are never imported or answered. */
+    modeChangedAt: timestamp("mode_changed_at", { withTimezone: true }).notNull().defaultNow(),
+    testPhones: jsonb("test_phones").$type<string[]>().notNull().default(sql`'[]'::jsonb`),
+    /** Which new WhatsApp contacts are added to the pipeline. */
+    prospects: text("prospects").$type<WhatsAppProspects>().notNull().default("property"),
+    /** Secret part of the webhook address, encrypted. */
+    webhookTokenEnc: text("webhook_token_enc"),
+    syncedAt: timestamp("synced_at", { withTimezone: true }),
     lastError: text("last_error"),
     lastErrorAt: timestamp("last_error_at", { withTimezone: true }),
     connectedAt: timestamp("connected_at", { withTimezone: true }).notNull().defaultNow(),
@@ -471,6 +490,12 @@ export const whatsappAccounts = pgTable(
   },
   (t) => [uniqueIndex("whatsapp_accounts_phone_number_idx").on(t.phoneNumberId)],
 );
+
+/** The last automatic WhatsApp reply per person. Claimed before sending, so messages sent in a burst get one reply. */
+export const whatsappReplyClaims = pgTable("whatsapp_reply_claims", {
+  phone: text("phone").primaryKey(),
+  claimedAt: timestamp("claimed_at", { withTimezone: true }).notNull(),
+});
 
 /** Phones and browsers that agreed to receive notifications (Web Push). */
 export const pushDevices = pgTable(

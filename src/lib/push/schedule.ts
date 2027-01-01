@@ -51,12 +51,13 @@ export function pushSubject(appUrl: string, productionHost: string | undefined):
   return "mailto:foyer@example.com";
 }
 
-export type WaitingKind = "mailbox" | "prospect" | "match" | "client" | "followUp" | "answered";
+export type WaitingKind = "mailbox" | "whatsapp" | "prospect" | "match" | "client" | "followUp" | "answered";
 /** `key` changes when there is something new about the same person, such as another message. */
 export type WaitingItem = { kind: WaitingKind; key: string };
 
 const LINES: Array<[WaitingKind, (n: number) => string]> = [
   ["mailbox", () => "Foyer cannot read your mailbox. Check Settings, Email accounts"],
+  ["whatsapp", () => "Foyer cannot read WhatsApp. Check Settings, WhatsApp"],
   ["prospect", (n) => `${n} prospect${n === 1 ? " needs" : "s need"} a reply`],
   ["match", (n) => `${n} possible match${n === 1 ? "" : "es"}`],
   ["client", (n) => `${n} ${n === 1 ? "person" : "people"} with unread messages`],
@@ -74,6 +75,6 @@ export function buildSummary(items: WaitingItem[], last: { slot: string | null; 
   if (!firstToday && items.every((item) => last.keys.includes(item.key))) return null;
   const count = (kind: WaitingKind) => items.filter((item) => item.kind === kind).length;
   const lines = LINES.filter(([kind]) => count(kind) > 0).map(([kind, line]) => line(count(kind)));
-  const url = items.every((item) => item.kind === "match") ? "/matches" : items.every((item) => item.kind === "mailbox") ? "/settings/email" : "/";
+  const url = items.every((item) => item.kind === "match") ? "/matches" : items.every((item) => item.kind === "mailbox") ? "/settings/email" : items.every((item) => item.kind === "whatsapp") ? "/settings/whatsapp" : "/";
   return { body: lines.join("\n"), url };
 }

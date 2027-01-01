@@ -1,5 +1,6 @@
 import { normalizeEmail } from "@/lib/email-address";
 import { normalizePhone } from "@/lib/phone";
+import { property24Link } from "@/lib/messaging/property-mention";
 import type { ParsedEmail } from "./types";
 
 /** An enquiry about one of the agent's listings, as reported by a Property24 "Contact Request" email. */
@@ -91,6 +92,10 @@ export function propertyFromMessage(message: {
   subject: string | null;
   bodyText: string | null;
 }): { link: string | null; address: string | null } | null {
+  if (message.channel === "whatsapp") {
+    const link = property24Link(message.bodyText);
+    return link ? { link, address: null } : null;
+  }
   if (message.channel !== "email") return null;
   const enquiry = parseProperty24Enquiry({
     from: message.fromAddress ? { name: null, address: message.fromAddress } : null,

@@ -6,6 +6,10 @@ import { logActivity } from "@/lib/messaging/activity";
 import { moveToContactedAfterReply } from "@/lib/messaging/enquiry-stages";
 import { alertReplyFailed } from "@/lib/push/send";
 import { propertyFromMessage } from "@/lib/email/property24";
+import { mentionsProperty } from "@/lib/messaging/property-mention";
+import { agentWroteRecently, claimWhatsAppReply, releaseWhatsAppReply, REPLY_GAP_MS, TEST_REPLY_GAP_MS } from "@/lib/whatsapp/reply-guard";
+import { replyGateFor } from "@/lib/whatsapp/accounts";
+import { WhatsAppApiError } from "@/lib/whatsapp/client";
 import { renderTemplate, withSignature } from "./render";
 
 export type AutoReplyContext = {
@@ -18,6 +22,10 @@ export type AutoReplyContext = {
   safeToReply: boolean;
   /** Property24 enquiries are kept from repeating by a per-listing check, so the rule's cooldown does not apply to them. */
   skipCooldown?: boolean;
+  /** WhatsApp: the agent wrote to this person recently, so this is not a first enquiry. */
+  agentWroteBefore?: boolean;
+  /** WhatsApp: the agent wrote to this person in the last hours, so an automatic reply would interrupt. */
+  inConversation?: boolean;
 };
 
 export function ruleMatches(rule: AutoReplyRule, ctx: Omit<AutoReplyContext, "settings"> & { settings: Settings; now?: Date }): boolean {
@@ -35,6 +43,8 @@ export function ruleMatches(rule: AutoReplyRule, ctx: Omit<AutoReplyContext, "se
       const haystack = `${ctx.message.subject ?? ""}\n${ctx.message.bodyText ?? ""}`.toLowerCase();
       return rule.keywords.some((keyword) => keyword.trim() && haystack.includes(keyword.trim().toLowerCase()));
     }
+    case "property_enquiry":
+      return !ctx.agentWroteBefore && mentionsProperty(ctx.message.bodyText);
     case "outside_hours":
       return !isWithinBusinessHours(ctx.now ?? ctx.message.sentAt, ctx.settings.businessHours, ctx.settings.timezone);
     case "weekly":
@@ -78,8 +88,14 @@ export type AutoReplyOutcome = { sent: true } | { sent: false; reason: string };
 export async function evaluateAutoReply(ctx: AutoReplyContext): Promise<AutoReplyOutcome> {
   const { settings } = ctx;
   const enabled = ctx.channel === "email" ? settings.emailAutoRepliesEnabled : settings.whatsappAutoRepliesEnabled;
-  if (!enabled) return { sent: false, reason: `Automatic ${ctx.channel} replies are switched off in Settings.` };
+  const gate = ctx.channel === "whatsapp" ? await replyGateFor(ctx.message.contactAddress, ctx.message.waPhoneNumberId) : "open";
+  if (gate === "blocked") return { sent: false, reason: "Automatic WhatsApp replies are not switched on for this person in Settings > WhatsApp." };
+  // While testing, the test phone is answered every time and the general switch can stay off.
+  const testing = gate === "test";
+  if (!enabled && !testing) return { sent: false, reason: `Automatic ${ctx.channel} replies are switched off in Settings.` };
   if (!ctx.safeToReply) return { sent: false, reason: "The message was not safe to answer automatically (an automated sender, or older than 24 hours)." };
+
+  if (gate === "live" && (ctx.inConversation || (await agentWroteRecently(ctx.message.contactAddress)))) return { sent: false, reason: "You are already in conversation with this person." };
 
   const rules = await db.query.autoReplyRules.findMany({
     where: and(eq(autoReplyRules.channel, ctx.channel), eq(autoReplyRules.enabled, true)),
@@ -89,7 +105,7 @@ export async function evaluateAutoReply(ctx: AutoReplyContext): Promise<AutoRepl
   const notes: string[] = [];
   for (const rule of rules) {
     if (!ruleMatches(rule, ctx)) continue;
-    if (!ctx.skipCooldown && (await inCooldown(rule, ctx.message))) {
+    if (!ctx.skipCooldown && !testing && (await inCooldown(rule, ctx.message))) {
       notes.push(`Rule "${rule.name}" matched but is in its cooldown.`);
       continue;
     }
@@ -104,6 +120,11 @@ export async function evaluateAutoReply(ctx: AutoReplyContext): Promise<AutoRepl
     const property = propertyFromMessage(ctx.message);
     const renderContext = { client: ctx.client, contactName: ctx.message.contactName, settings, property };
     const body = renderTemplate(template.body, renderContext);
+
+    const claims = gate === "live" || testing;
+    if (claims && !(await claimWhatsAppReply(ctx.message.contactAddress, testing ? TEST_REPLY_GAP_MS : REPLY_GAP_MS))) {
+      return { sent: false, reason: "This person was already sent an automatic reply a short while ago." };
+    }
 
     try {
       let sentMessageId: string | null = null;
@@ -137,7 +158,8 @@ export async function evaluateAutoReply(ctx: AutoReplyContext): Promise<AutoRepl
         const sent = await sendWhatsAppText({
           toPhone: ctx.message.contactAddress,
           text: body,
-          clientId: ctx.client?.id ?? null,
+          // ctx.client is null for someone added from this very message, but the message knows them.
+          clientId: ctx.message.clientId ?? ctx.client?.id ?? null,
           contactName: ctx.message.contactName,
           isAutoReply: true,
           autoReplyRuleId: rule.id,
@@ -181,6 +203,8 @@ export async function evaluateAutoReply(ctx: AutoReplyContext): Promise<AutoRepl
       return { sent: true };
     } catch (error) {
       console.error(`[auto-reply] Rule "${rule.name}" failed:`, error);
+      // Only a clear refusal frees the person for another try. After a timeout the message may have gone out.
+      if (claims && error instanceof WhatsAppApiError && error.code) await releaseWhatsAppReply(ctx.message.contactAddress);
       await alertReplyFailed(ctx.message.clientId ?? ctx.client?.id ?? null);
       return { sent: false, reason: `Rule "${rule.name}" matched but sending failed: ${error instanceof Error ? error.message : String(error)}` };
     }

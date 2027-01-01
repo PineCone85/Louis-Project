@@ -1,15 +1,15 @@
-import { and, asc, eq, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, lte, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { clients, messages, type Client, type Message, type Settings, type WhatsAppMedia } from "@/lib/db/schema";
+import { clients, messages, notifications, type Client, type Message, type Settings, type WhatsAppMedia, type WhatsAppProspects } from "@/lib/db/schema";
 import { isAutomatedEmail } from "@/lib/gmail/mime";
 import { parseProperty24Enquiry, type Property24Enquiry } from "@/lib/email/property24";
 import type { ParsedEmail } from "@/lib/email/types";
 import { sanitizeEmailHtml } from "@/lib/sanitize";
 import { truncate } from "@/lib/format";
-import { waIdToPhone } from "@/lib/phone";
+import { formatPhoneLocal, waIdToPhone } from "@/lib/phone";
 import type { WhatsAppEcho } from "@/lib/whatsapp/webhook";
 import { evaluateAutoReply } from "@/lib/auto-reply/engine";
-import { whatsAppAvailable } from "@/lib/whatsapp/accounts";
+import { whatsAppAnswersEnquiries } from "@/lib/whatsapp/accounts";
 import { dispatchWorkflowEvent } from "@/lib/workflows/engine";
 import { answeredRecently, listingKey } from "./auto-reply-guard";
 import { reopenAfterNewEnquiry } from "./enquiry-stages";
@@ -18,7 +18,8 @@ import { stopSuggestions } from "./rental-suggestions";
 import { findClientByEmail, findClientByPhone } from "./matching";
 import { createNotification } from "./notifications";
 import { logActivity } from "./activity";
-import { nameFromContact } from "@/lib/email-address";
+import { mentionsProperty, property24Link, wantsToBuy } from "./property-mention";
+import { nameFromContact, splitName } from "@/lib/email-address";
 
 const MAX_TEXT = 200_000;
 const MAX_HTML = 400_000;
@@ -116,8 +117,8 @@ export async function ingestEmail(input: IngestEmailInput): Promise<IngestResult
   if (!counterpart && direction === "outbound") counterpart = parsed.cc.find((a) => !selves.has(a.address)) ?? null;
   if (!counterpart) return { message: null, created: false, client: null };
   // Only hold a Property24 enquiry back (to see whether the enquirer also writes on WhatsApp) when WhatsApp
-  // is connected. Without it there is nothing to wait for, so the email reply goes out straight away.
-  const holdForWhatsApp = Boolean(property24?.email) && (await whatsAppAvailable());
+  // replies are on. Without them there is nothing to wait for, so the email reply goes out straight away.
+  const holdForWhatsApp = Boolean(property24?.email) && (await whatsAppAnswersEnquiries(settings));
 
   if (direction === "outbound" && !settings.syncSentMail) return { message: null, created: false, client: null };
 
@@ -194,6 +195,19 @@ export async function ingestEmail(input: IngestEmailInput): Promise<IngestResult
 
   if (!inserted) return { message: null, created: false, client };
 
+  // Someone who wrote on WhatsApp first is already in the pipeline, without an email address.
+  let joined = false;
+  if (!client && direction === "inbound" && !input.historical && property24?.email && property24.phone) {
+    const byPhone = await findClientByPhone(property24.phone);
+    if (byPhone && !byPhone.email) {
+      const [updated] = await db.update(clients).set({ email: counterpart.address.toLowerCase(), updatedAt: new Date() }).where(eq(clients.id, byPhone.id)).returning();
+      client = updated;
+      joined = true;
+      inserted.clientId = client.id;
+      await relinkMessagesForClient(client);
+    }
+  }
+
   // Only a Property24 enquiry becomes a client automatically. Other senders are never added.
   let autoCreated = false;
   if (!client && direction === "inbound" && !input.historical && settings.autoCreateClients && property24?.email) {
@@ -260,7 +274,7 @@ export async function ingestEmail(input: IngestEmailInput): Promise<IngestResult
         channel: "email",
         message: inserted,
         // A client created from this very email is still a new enquiry for "unknown contact" rules.
-        client: autoCreated ? null : client,
+        client: autoCreated || joined ? null : client,
         isNewContact,
         settings,
         // Automatic replies go only to clients and Property24 enquirers, never to other unknown senders.
@@ -287,6 +301,27 @@ export async function ingestEmail(input: IngestEmailInput): Promise<IngestResult
 // WhatsApp
 // ---------------------------------------------------------------------------
 
+/** Adds the sender of a WhatsApp message to the pipeline and links their earlier messages. */
+async function createClientFromWhatsApp(phone: string, profileName: string | null, text: string): Promise<Client> {
+  const name = splitName(profileName);
+  const link = property24Link(text);
+  const [created] = await db
+    .insert(clients)
+    .values({
+      firstName: name.firstName || formatPhoneLocal(phone),
+      lastName: name.lastName,
+      phone,
+      clientType: wantsToBuy(text) ? "buyer" : "tenant",
+      source: "WhatsApp",
+      notes: ["WhatsApp enquiry", link && `Listing: ${link}`, text && `Message: ${truncate(text, 1000)}`].filter(Boolean).join("\n"),
+    })
+    .returning();
+  await logActivity({ clientId: created.id, type: "client_created", title: "Client added automatically", body: "Created from a WhatsApp message about a property" });
+  await relinkMessagesForClient(created);
+  await dispatchWorkflowEvent({ trigger: "client.created", client: created });
+  return created;
+}
+
 export type IngestWhatsAppInput = {
   waMessageId: string;
   /** The business number the message was sent to. */
@@ -298,12 +333,21 @@ export type IngestWhatsAppInput = {
   text: string | null;
   media: WhatsAppMedia | null;
   settings: Settings;
+  /** False for messages that are too old to answer. */
+  recent?: boolean;
+  /** The agent wrote to this person in the weeks before this message. */
+  agentWroteBefore?: boolean;
+  /** The agent wrote to this person in the hours before this message. */
+  inConversation?: boolean;
+  /** Which new contacts become a client. Without it, none do. */
+  prospects?: WhatsAppProspects;
 };
 
 export async function ingestWhatsApp(input: IngestWhatsAppInput): Promise<IngestResult> {
   const phone = waIdToPhone(input.fromWaId);
-  const client = await findClientByPhone(phone);
-  const isNewContact = !(await hasPriorMessages("whatsapp", phone));
+  let client = await findClientByPhone(phone);
+  const isNewContact = !input.agentWroteBefore && !(await hasPriorMessages("whatsapp", phone));
+  const safeToReply = input.type !== "reaction" && input.recent !== false;
   const body = input.text ?? "";
 
   const [inserted] = await db
@@ -331,6 +375,18 @@ export async function ingestWhatsApp(input: IngestWhatsAppInput): Promise<Ingest
 
   if (!inserted) return { message: null, created: false, client };
 
+  let autoCreated = false;
+  const wanted = input.prospects === "all" || (input.prospects === "property" && !input.agentWroteBefore && mentionsProperty(body));
+  if (!client && wanted && input.type !== "reaction") {
+    try {
+      client = await createClientFromWhatsApp(phone, input.profileName, body);
+      autoCreated = true;
+      inserted.clientId = client.id;
+    } catch (error) {
+      console.error("[ingest] could not create a client from a WhatsApp message:", error);
+    }
+  }
+
   if (client) await touchClient(client, "inbound", input.timestamp);
 
   await createNotification({
@@ -346,17 +402,20 @@ export async function ingestWhatsApp(input: IngestWhatsAppInput): Promise<Ingest
   await evaluateAutoReply({
     channel: "whatsapp",
     message: inserted,
-    client,
+    // Someone added from this very message is still a new enquiry for "unknown contact" rules.
+    client: autoCreated ? null : client,
     isNewContact,
     settings: input.settings,
-    safeToReply: input.type !== "reaction",
+    safeToReply,
+    agentWroteBefore: input.agentWroteBefore,
+    inConversation: input.inConversation,
   });
   await dispatchWorkflowEvent({
     trigger: "message.received",
     client,
     message: inserted,
     contact: { name: input.profileName, address: phone },
-    extra: { is_new_contact: isNewContact, safe_to_reply: input.type !== "reaction" },
+    extra: { is_new_contact: isNewContact, safe_to_reply: safeToReply },
   });
 
   return { message: inserted, created: true, client };
@@ -366,7 +425,7 @@ export async function ingestWhatsApp(input: IngestWhatsAppInput): Promise<Ingest
  * Records a message the agent sent from the WhatsApp Business app on their phone (coexistence), so the
  * timeline shows both sides of the conversation. No automations run for these.
  */
-export async function ingestWhatsAppEcho(input: WhatsAppEcho): Promise<IngestResult> {
+export async function ingestWhatsAppEcho(input: WhatsAppEcho & { isAutoReply?: boolean; status?: string }): Promise<IngestResult> {
   const phone = waIdToPhone(input.to);
   const client = await findClientByPhone(phone);
   const body = input.text ?? "";
@@ -383,7 +442,8 @@ export async function ingestWhatsAppEcho(input: WhatsAppEcho): Promise<IngestRes
       bodyText: body,
       mediaType: input.type,
       media: input.media,
-      status: "sent",
+      status: input.status ?? "sent",
+      isAutoReply: input.isAutoReply ?? false,
       readAt: new Date(),
       sentAt: input.timestamp,
     })
@@ -391,6 +451,17 @@ export async function ingestWhatsAppEcho(input: WhatsAppEcho): Promise<IngestRes
     .returning();
   if (!inserted) return { message: null, created: false, client };
   if (client) await touchClient(client, "outbound", input.timestamp);
+  // Answering on the phone means the messages before it were read there.
+  if (!input.isAutoReply) {
+    const read = await db
+      .update(messages)
+      .set({ readAt: new Date() })
+      .where(and(eq(messages.channel, "whatsapp"), eq(messages.contactAddress, phone), eq(messages.direction, "inbound"), isNull(messages.readAt), lte(messages.sentAt, input.timestamp)))
+      .returning({ id: messages.id });
+    if (read.length > 0) {
+      await db.update(notifications).set({ readAt: new Date() }).where(and(inArray(notifications.messageId, read.map((m) => m.id)), isNull(notifications.readAt)));
+    }
+  }
   return { message: inserted, created: true, client };
 }
 

@@ -15,7 +15,7 @@ export async function GET(request: NextRequest) {
   const phone = raw ? normalizePhone(raw, (await getSettings()).defaultCountry) : null;
   const from = request.nextUrl.searchParams.get("from");
   const credentials = from ? await credentialsForNumber(from) : phone ? await credentialsForContact(phone) : (await listWhatsAppSenders())[0];
-  if (!credentials || !credentials.wabaId) {
+  if (!credentials || (credentials.provider === "meta" && !credentials.wabaId)) {
     return NextResponse.json({ templates: [], error: "No WhatsApp Business Account is connected." });
   }
   try {

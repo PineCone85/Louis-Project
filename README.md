@@ -162,6 +162,15 @@ When a connection is made, the CRM exchanges the signup code for Meta's business
 
 The earlier single-number setup still works: set `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_BUSINESS_ACCOUNT_ID` and a permanent system user `WHATSAPP_ACCESS_TOKEN` (Business Settings > Users > System users, with both WhatsApp permissions), and that number is used alongside any connected ones.
 
+#### Through SendPulse instead
+
+An agent without a verified Meta business can connect a number that is linked to a SendPulse bot (paid plan, coexistence). In **Settings > WhatsApp** paste a SendPulse API key (SendPulse: Settings > API > API keys). No environment variables are needed.
+
+- The connection has three positions: **Off** (the default: nothing is read or sent), **Test** (only the test phones are read and answered) and **On for everyone**. Messages from before a change of position are never answered.
+- Foyer reads new messages through SendPulse's API on every background sync. Adding the webhook address shown in Settings to the bot (incoming messages only) makes replies near-instant. SendPulse does not sign its webhooks, so the address contains a secret and the contents are ignored: a call only triggers a sync.
+- Connecting adds three editable rules and templates (weekend, after hours, property enquiry). A person gets at most one automatic reply in 12 hours, and none while the agent is in conversation with them.
+- Conversations can only be started from the phone; approved Meta templates are not supported through SendPulse, and media opens on the phone.
+
 WhatsApp rules to keep in mind: you can send free-form messages only within 24 hours of the customer's last message; outside that window the CRM offers your approved templates. Conversations started by customers are free on the platform; template messages may be billed by Meta.
 
 ## Automatic replies
@@ -223,6 +232,7 @@ src/lib/gmail      Google OAuth, Gmail API client, MIME parsing and building, sy
 src/lib/outlook    Microsoft OAuth, Graph API client, message parsing, delta sync, sending
 src/lib/imap       IMAP/SMTP mailboxes: connection and error messages, MIME parsing, UID sync, sending, attachments
 src/lib/whatsapp   Cloud API client, webhook parsing and verification, sending
+src/lib/sendpulse  SendPulse API client, tolerant parsing, sync, starter replies
 src/lib/messaging  ingestion, client matching, notifications, activity log
 src/lib/auto-reply rule engine and template rendering
 src/lib/actions    server actions (mutations)

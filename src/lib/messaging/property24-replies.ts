@@ -15,7 +15,7 @@ const MAX_AGE_MS = 24 * 60 * 60_000;
 
 /**
  * Answers Property24 enquiries that were held back at intake. WhatsApp is preferred: if the enquirer has
- * also written on WhatsApp, the WhatsApp automatic reply handles them and no email goes out. Otherwise,
+ * also written on WhatsApp and was answered there, no email goes out. Otherwise,
  * once the wait has passed, the email automatic reply is sent. Called from the scheduled and manual syncs.
  */
 export async function processPendingProperty24Replies(now = new Date()): Promise<{ viaEmail: number; viaWhatsApp: number }> {
@@ -46,20 +46,16 @@ export async function processPendingProperty24Replies(now = new Date()): Promise
     const client = message.clientId ? ((await db.query.clients.findFirst({ where: eq(clients.id, message.clientId) })) ?? null) : null;
     const phones = [client?.phone, client?.alternatePhone].filter((p): p is string => Boolean(p));
 
-    let wroteOnWhatsApp = false;
+    // Writing there is not enough: the email only stays away when they were also answered there.
+    let answeredOnWhatsApp = false;
     for (const phone of phones) {
-      const found = await db.query.messages.findFirst({
-        where: and(
-          eq(messages.channel, "whatsapp"),
-          eq(messages.direction, "inbound"),
-          eq(messages.contactAddress, phone),
-          gt(messages.sentAt, new Date(message.sentAt.getTime() - WHATSAPP_LOOKBACK_MS)),
-        ),
-        columns: { id: true },
-      });
-      if (found) wroteOnWhatsApp = true;
+      const recent = await db
+        .selectDistinct({ direction: messages.direction })
+        .from(messages)
+        .where(and(eq(messages.channel, "whatsapp"), eq(messages.contactAddress, phone), ne(messages.status, "failed"), gt(messages.sentAt, new Date(message.sentAt.getTime() - WHATSAPP_LOOKBACK_MS))));
+      if (recent.length === 2) answeredOnWhatsApp = true;
     }
-    if (wroteOnWhatsApp) {
+    if (answeredOnWhatsApp) {
       viaWhatsApp += 1;
       continue;
     }

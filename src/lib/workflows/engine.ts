@@ -326,6 +326,8 @@ async function runAction(action: WorkflowAction, env: Env): Promise<WorkflowStep
         const { getWhatsAppWindow, sendWhatsAppText } = await import("@/lib/whatsapp/send");
         const window = await getWhatsAppWindow(route.address);
         if (!window.open) return { action: action.type, status: "skipped", detail: "Outside the 24-hour WhatsApp window" };
+        const { replyGateFor } = await import("@/lib/whatsapp/accounts");
+        if ((await replyGateFor(route.address)) === "blocked") return { action: action.type, status: "skipped", detail: "Automatic WhatsApp messages are switched off for this person" };
         await sendWhatsAppText({ toPhone: route.address, text: body, clientId: target.client?.id ?? null, contactName: route.name, isAutoReply: true });
       }
       return { action: action.type, status: "done", detail: `Sent "${template.name}" by ${route.channel} to ${route.name ?? route.address}` };

@@ -6,7 +6,7 @@ import { env } from "@/lib/env";
 import { truncate } from "@/lib/format";
 import { logActivity } from "@/lib/messaging/activity";
 import { phoneToWaId } from "@/lib/phone";
-import { requireCredentialsForContact } from "./accounts";
+import { replyGateFor, requireCredentialsForContact } from "./accounts";
 import { sendTemplateMessage, sendTextMessage, type TemplateComponent } from "./client";
 
 export const WHATSAPP_WINDOW_MS = 24 * 60 * 60 * 1000;
@@ -94,6 +94,10 @@ export async function sendWhatsAppText(input: {
 }): Promise<Message> {
   const text = input.text.trim();
   if (!text) throw new Error("Message text is required.");
+  // The last line of defence: whatever asks for an automatic message, none goes out while the number is off or in test.
+  if (input.isAutoReply && (await replyGateFor(input.toPhone, input.phoneNumberId)) === "blocked") {
+    throw new Error("Automatic WhatsApp messages are switched off for this person in Settings > WhatsApp.");
+  }
   // In demo mode the message is recorded as sent without calling Meta.
   const credentials = env.demo ? null : await requireCredentialsForContact(input.toPhone, input.phoneNumberId);
   const { messageId } = credentials ? await sendTextMessage(credentials, phoneToWaId(input.toPhone), text) : { messageId: `demo-${randomUUID()}` };
