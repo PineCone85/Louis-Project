@@ -89,6 +89,7 @@ export async function saveRuleAction(_prev: ActionResult<{ saved: boolean }>, fo
     weekly,
     enabled: formBoolean(formData, "enabled"),
     oncePerThread: formBoolean(formData, "oncePerThread"),
+    propertyLinkOnly: formBoolean(formData, "propertyLinkOnly"),
     updatedAt: new Date(),
   };
 

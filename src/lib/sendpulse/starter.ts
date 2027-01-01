@@ -4,51 +4,52 @@ import { autoReplyRules, templates, type WeeklyWindow } from "@/lib/db/schema";
 
 type Starter = { name: string; body: string; triggerType: string; cooldownHours: number; weekly?: WeeklyWindow };
 
-/** First replies for WhatsApp, in the order they are checked. The agent edits them under Templates and Automatic replies. */
+/** First replies for WhatsApp, in the order they are checked. All answer only messages with a property link. The agent edits them under Templates and Automatic replies. */
 export const STARTER_REPLIES: Starter[] = [
   {
     name: "WhatsApp: weekend",
     triggerType: "weekly",
     weekly: { fromDay: 5, fromTime: "13:00", untilDay: 1, untilTime: "09:00" },
     cooldownHours: 48,
-    body: `Hi there, thanks for reaching out! 👋
+    body: `Hi {{first_name}},
 
-I've received your message and will attend to it first thing Monday morning.
+Thank you for getting in touch. I've received your message and will attend to it first thing Monday morning.
 
-If it's about a property, please send me the link or the address in the meantime.
+If it's about a viewing, please let me know which days and times would work for you (weekdays after work or on a Saturday morning perhaps).
 
-Kind regards,
-{{agent_name}}`,
+Speak soon & best regards,
+
+Louis`,
   },
   {
     name: "WhatsApp: after hours",
     triggerType: "outside_hours",
     cooldownHours: 12,
-    body: `Hi there, thanks for reaching out! 👋
+    body: `Hi {{first_name}},
 
-You've caught me after hours, but I'll get back to you as soon as I'm back at work.
+Thank you for getting in touch. You've caught me after hours, but I'll get back to you as soon as I'm back at work.
 
 My hours are Mon - Thu, 09:00 - 17:30 and Fri, 08:30 - 13:00.
 
-If it's about a property, please send me the link or the address in the meantime.
+If it's about a viewing, please let me know which days and times would work for you (weekdays after work or on a Saturday morning perhaps).
 
-Kind regards,
-{{agent_name}}`,
+Speak soon & best regards,
+
+Louis`,
   },
   {
     name: "WhatsApp: property enquiry",
     triggerType: "property_enquiry",
-    cooldownHours: 24 * 7,
-    body: `Hi there, thanks for your enquiry! 👋
+    cooldownHours: 24,
+    body: `Hi {{first_name}},
 
-I've received your message and will get back to you shortly. In the meantime, please let me know:
+Thank you for getting in touch regarding this property. It's a great spot and I'd love to arrange a viewing for you.
 
-1. Which property is it about? (a link or the address helps)
-2. When would you like to move in?
-3. How many people will be living there?
+What days and times would work for you (weekdays after work or on a Saturday morning perhaps)? Just reply here and I'll get back to you as soon as possible with viewing time slots.
 
-Kind regards,
-{{agent_name}}`,
+Speak soon & best regards,
+
+Louis`,
   },
 ];
 
@@ -62,7 +63,7 @@ export async function addStarterReplies(): Promise<void> {
     let position = Math.max(-1, ...positions.map((row) => row.position)) + 1;
     for (const { name, body, triggerType, cooldownHours, weekly } of STARTER_REPLIES) {
       const template = named.find((row) => row.name === name) ?? (await tx.insert(templates).values({ name, channel: "whatsapp", body }).returning())[0];
-      await tx.insert(autoReplyRules).values({ name, channel: "whatsapp", triggerType, cooldownHours, weekly: weekly ?? null, templateId: template.id, position });
+      await tx.insert(autoReplyRules).values({ name, channel: "whatsapp", triggerType, cooldownHours, weekly: weekly ?? null, propertyLinkOnly: true, templateId: template.id, position });
       position += 1;
     }
   });

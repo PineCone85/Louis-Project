@@ -4,6 +4,8 @@ import type { Client, Settings } from "@/lib/db/schema";
 export type RenderContext = {
   client: Pick<Client, "firstName" | "lastName"> | null;
   contactName?: string | null;
+  /** Replaces the first name worked out here, for a contact whose saved name may not be a real one. */
+  greeting?: string;
   settings: Pick<Settings, "agentName" | "agencyName" | "agentPhone">;
   /** The listing a Property24 enquiry was about, when the message is one. */
   property?: { link: string | null; address: string | null } | null;
@@ -16,7 +18,7 @@ export type RenderContext = {
  */
 export function renderTemplate(template: string, context: RenderContext): string {
   const fallbackName = context.contactName?.trim() || "";
-  const firstName = context.client?.firstName?.trim() || fallbackName.split(/\s+/)[0] || "there";
+  const firstName = context.greeting || context.client?.firstName?.trim() || fallbackName.split(/\s+/)[0] || "there";
   const lastName = context.client?.lastName?.trim() || "";
   const fullName = context.client
     ? [context.client.firstName, context.client.lastName].filter(Boolean).join(" ").trim()

@@ -233,6 +233,8 @@ export const autoReplyRules = pgTable("auto_reply_rules", {
   stages: jsonb("stages").$type<string[]>().notNull().default(sql`'[]'::jsonb`),
   cooldownHours: integer("cooldown_hours").notNull().default(24),
   oncePerThread: boolean("once_per_thread").notNull().default(true),
+  /** Only answers messages that contain a link to a property, and never a landlord or seller. */
+  propertyLinkOnly: boolean("property_link_only").notNull().default(false),
   /** For the "away" trigger: the rule fires only between these two instants. */
   awayFrom: timestamp("away_from", { withTimezone: true }),
   awayUntil: timestamp("away_until", { withTimezone: true }),

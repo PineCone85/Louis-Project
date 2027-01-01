@@ -6,7 +6,8 @@ import { logActivity } from "@/lib/messaging/activity";
 import { moveToContactedAfterReply } from "@/lib/messaging/enquiry-stages";
 import { alertReplyFailed } from "@/lib/push/send";
 import { propertyFromMessage } from "@/lib/email/property24";
-import { mentionsProperty } from "@/lib/messaging/property-mention";
+import { greetingName } from "@/lib/messaging/greeting-name";
+import { propertyLink } from "@/lib/messaging/property-mention";
 import { agentWroteRecently, claimWhatsAppReply, releaseWhatsAppReply, REPLY_GAP_MS, TEST_REPLY_GAP_MS } from "@/lib/whatsapp/reply-guard";
 import { replyGateFor } from "@/lib/whatsapp/accounts";
 import { WhatsAppApiError } from "@/lib/whatsapp/client";
@@ -22,17 +23,22 @@ export type AutoReplyContext = {
   safeToReply: boolean;
   /** Property24 enquiries are kept from repeating by a per-listing check, so the rule's cooldown does not apply to them. */
   skipCooldown?: boolean;
-  /** WhatsApp: the agent wrote to this person recently, so this is not a first enquiry. */
-  agentWroteBefore?: boolean;
   /** WhatsApp: the agent wrote to this person in the last hours, so an automatic reply would interrupt. */
   inConversation?: boolean;
 };
+
+/** Owners send links to their own property, so they are left to the agent. */
+function asksWithPropertyLink(ctx: Pick<AutoReplyContext, "client" | "message">): boolean {
+  return ctx.client?.clientType !== "landlord" && ctx.client?.clientType !== "seller" && propertyLink(ctx.message.bodyText) !== null;
+}
 
 export function ruleMatches(rule: AutoReplyRule, ctx: Omit<AutoReplyContext, "settings"> & { settings: Settings; now?: Date }): boolean {
   if (!rule.enabled || rule.channel !== ctx.channel) return false;
   if (rule.applyTo === "clients" && !ctx.client) return false;
   if (rule.applyTo === "unknown" && ctx.client) return false;
   if (rule.stages.length > 0 && (!ctx.client || !rule.stages.includes(ctx.client.stage))) return false;
+
+  if (rule.propertyLinkOnly && !asksWithPropertyLink(ctx)) return false;
 
   switch (rule.triggerType) {
     case "any":
@@ -44,7 +50,7 @@ export function ruleMatches(rule: AutoReplyRule, ctx: Omit<AutoReplyContext, "se
       return rule.keywords.some((keyword) => keyword.trim() && haystack.includes(keyword.trim().toLowerCase()));
     }
     case "property_enquiry":
-      return !ctx.agentWroteBefore && mentionsProperty(ctx.message.bodyText);
+      return asksWithPropertyLink(ctx) && isWithinBusinessHours(ctx.now ?? ctx.message.sentAt, ctx.settings.businessHours, ctx.settings.timezone);
     case "outside_hours":
       return !isWithinBusinessHours(ctx.now ?? ctx.message.sentAt, ctx.settings.businessHours, ctx.settings.timezone);
     case "weekly":
@@ -107,6 +113,8 @@ export async function evaluateAutoReply(ctx: AutoReplyContext): Promise<AutoRepl
     if (!ruleMatches(rule, ctx)) continue;
     if (!ctx.skipCooldown && !testing && (await inCooldown(rule, ctx.message))) {
       notes.push(`Rule "${rule.name}" matched but is in its cooldown.`);
+      // On WhatsApp a later rule would say something else for the same moment, such as "after hours" in the weekend.
+      if (ctx.channel === "whatsapp") break;
       continue;
     }
 
@@ -118,7 +126,14 @@ export async function evaluateAutoReply(ctx: AutoReplyContext): Promise<AutoRepl
 
     // For a Property24 enquiry, templates can use {{property_link}} and {{property_address}}.
     const property = propertyFromMessage(ctx.message);
-    const renderContext = { client: ctx.client, contactName: ctx.message.contactName, settings, property };
+    const renderContext = {
+      client: ctx.client,
+      contactName: ctx.message.contactName,
+      settings,
+      property,
+      // WhatsApp profiles often hold a nickname, an emoji or a business name.
+      greeting: ctx.channel === "whatsapp" ? (greetingName(ctx.client && `${ctx.client.firstName} ${ctx.client.lastName ?? ""}`) ?? greetingName(ctx.message.contactName) ?? "there") : undefined,
+    };
     const body = renderTemplate(template.body, renderContext);
 
     const claims = gate === "live" || testing;
