@@ -41,14 +41,15 @@ Louis`,
     name: "WhatsApp: property enquiry",
     triggerType: "property_enquiry",
     cooldownHours: 24,
-    body: `Hi {{first_name}},
+    body: `{{greeting}},
 
-Thank you for getting in touch regarding this property. It's a great spot and I'd love to arrange a viewing for you.
+Thank you for getting in touch regarding this property{{if property_link}}: {{property_link}}{{end}}. It's a great unit and I'd love to arrange a viewing for you.
 
-What days and times would work for you (weekdays after work or on a Saturday morning perhaps)? Just reply here and I'll get back to you as soon as possible with viewing time slots.
+Please let me know what days and times would work for you (weekdays after work or on a Saturday morning perhaps).
 
-Speak soon & best regards,
+Just reply here and I'll get back to you as soon as possible with some viewing time slots.
 
+Regards,
 Louis`,
   },
 ];
