@@ -1,6 +1,6 @@
 import { normalizeEmail } from "@/lib/email-address";
 import { normalizePhone } from "@/lib/phone";
-import { property24Link } from "@/lib/messaging/property-mention";
+import { propertyLink } from "@/lib/messaging/property-mention";
 import type { ParsedEmail } from "./types";
 
 /** An enquiry about one of the agent's listings, as reported by a Property24 "Contact Request" email. */
@@ -93,7 +93,9 @@ export function propertyFromMessage(message: {
   bodyText: string | null;
 }): { link: string | null; address: string | null } | null {
   if (message.channel === "whatsapp") {
-    const link = property24Link(message.bodyText);
+    const found = propertyLink(message.bodyText);
+    // A very long link is tracking codes, and could push a reply over the WhatsApp length limit.
+    const link = found && found.length > 200 ? found.split(/[?#]/)[0].slice(0, 400) : found;
     return link ? { link, address: null } : null;
   }
   if (message.channel !== "email") return null;

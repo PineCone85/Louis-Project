@@ -122,7 +122,7 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
               activities={activities}
               timezone={settings.timezone}
               emailSignature={settings.emailSignature}
-              renderContext={{ agentName: settings.agentName, agencyName: settings.agencyName, agentPhone: settings.agentPhone }}
+              renderContext={{ agentName: settings.agentName, agencyName: settings.agencyName, agentPhone: settings.agentPhone, timezone: settings.timezone }}
               email={{ accounts: emailAccounts.map((a) => ({ id: a.id, provider: a.provider, emailAddress: a.emailAddress })), demo: env.demo }}
               whatsapp={{ configured: whatsappReady || env.demo, window: whatsappWindow, ...whatsappSenders }}
               ai={{ configured: env.anthropic.configured }}

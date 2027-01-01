@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { renderTemplate, withSignature } from "@/lib/auto-reply/render";
+import { renderTemplate, templateProblem, withSignature } from "@/lib/auto-reply/render";
 import { isWithinBusinessHours } from "@/lib/business-hours";
 import { ruleMatches } from "@/lib/auto-reply/engine";
 import type { AutoReplyRule, Client, Message, Settings } from "@/lib/db/schema";
@@ -18,6 +18,25 @@ describe("renderTemplate", () => {
   it("falls back for unknown contacts", () => {
     expect(renderTemplate("Hi {{first_name}} / {{full_name}}", { client: null, contactName: null, settings })).toBe("Hi there / there");
     expect(renderTemplate("Hi {{first_name}} / {{full_name}}", { client: null, contactName: "Peter Parker", settings })).toBe("Hi Peter / Peter Parker");
+  });
+
+  it("greets by the time of day, with a usable name only", () => {
+    const at = (iso: string, contactName: string | null) => renderTemplate("{{greeting}},", { client: null, contactName, settings: { ...settings, timezone: "Africa/Johannesburg" }, now: new Date(iso) });
+    expect(at("2027-01-04T06:00:00Z", "Taryn Smith")).toBe("Good morning Taryn,");
+    expect(at("2027-01-04T10:00:00Z", "TARYN")).toBe("Good afternoon Taryn,");
+    expect(at("2027-01-04T16:00:00Z", "🌸")).toBe("Good evening,");
+    expect(at("2027-01-04T15:59:00Z", null)).toBe("Good afternoon,");
+  });
+
+  it("sends the part that applies", () => {
+    const text = "This property{{if property_link}}: {{property_link}}{{else}} of mine{{end}}.";
+    expect(renderTemplate(text, { client: null, settings, property: { link: "https://x.co/1", address: null } })).toBe("This property: https://x.co/1.");
+    expect(renderTemplate(text, { client: null, settings })).toBe("This property of mine.");
+  });
+
+  it("spots a broken condition", () => {
+    expect(templateProblem("{{greeting}} {{if property_link}}a{{else}}b{{end}} {{if property_link}}c{{end}}")).toBeNull();
+    for (const broken of ["{{if property_link}}a", "a{{end}}", "{{if property_link}}a{{else}}b", "{{if a}}x{{if b}}y{{end}}{{end}}"]) expect(templateProblem(broken)).not.toBeNull();
   });
 
   it("appends signatures once", () => {

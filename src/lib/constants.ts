@@ -79,6 +79,7 @@ export const AUTO_REPLY_AUDIENCES = [
 ] as const;
 
 export const TEMPLATE_PLACEHOLDERS = [
+  { token: "{{greeting}}", description: "\"Good morning Taryn\", afternoon or evening by the time of sending; without the name when it is not usable" },
   { token: "{{first_name}}", description: "Client first name, or \"there\" when unknown" },
   { token: "{{last_name}}", description: "Client last name" },
   { token: "{{full_name}}", description: "Client full name" },
@@ -87,6 +88,7 @@ export const TEMPLATE_PLACEHOLDERS = [
   { token: "{{agent_phone}}", description: "Your phone number from Settings" },
   { token: "{{property_link}}", description: "Link to the Property24 listing the person enquired about (Property24 enquiries only)" },
   { token: "{{property_address}}", description: "Address of that listing (Property24 enquiries only)" },
+  { token: "{{if property_link}} ... {{else}} ... {{end}}", description: "Sends the first part when there is a listing link, otherwise the second. Works with any placeholder" },
 ] as const;
 
 export function labelFor<T extends readonly { key: string; label: string }[]>(list: T, key: string | null | undefined): string {
