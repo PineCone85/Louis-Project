@@ -132,7 +132,7 @@ export async function evaluateAutoReply(ctx: AutoReplyContext): Promise<AutoRepl
       settings,
       property,
       // WhatsApp profiles often hold a nickname, an emoji or a business name.
-      greeting: ctx.channel === "whatsapp" ? (greetingName(ctx.client && `${ctx.client.firstName} ${ctx.client.lastName ?? ""}`) ?? greetingName(ctx.message.contactName) ?? "there") : undefined,
+      firstName: ctx.channel === "whatsapp" ? (greetingName(ctx.client && `${ctx.client.firstName} ${ctx.client.lastName ?? ""}`) ?? greetingName(ctx.message.contactName) ?? "there") : undefined,
     };
     const body = renderTemplate(template.body, renderContext);
 

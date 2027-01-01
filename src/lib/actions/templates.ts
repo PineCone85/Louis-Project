@@ -4,6 +4,7 @@ import { eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireSession } from "@/lib/auth/session";
+import { templateProblem } from "@/lib/auto-reply/render";
 import { db } from "@/lib/db";
 import { autoReplyRules, templates } from "@/lib/db/schema";
 import { fieldErrorsFrom, formOptional, formString, type ActionResult } from "@/lib/validation";
@@ -25,6 +26,9 @@ export async function saveTemplateAction(_prev: ActionResult<{ saved: boolean }>
     body: formString(formData, "body"),
   });
   if (!parsed.success) return { ok: false, fieldErrors: fieldErrorsFrom(parsed.error) };
+
+  const problem = templateProblem(parsed.data.body) ?? templateProblem(parsed.data.subject ?? "");
+  if (problem) return { ok: false, fieldErrors: { body: problem } };
 
   if (id) {
     await db.update(templates).set({ ...parsed.data, updatedAt: new Date() }).where(eq(templates.id, id));
