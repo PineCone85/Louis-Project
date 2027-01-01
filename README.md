@@ -168,7 +168,7 @@ An agent without a verified Meta business can connect a number that is linked to
 
 - The connection has three positions: **Off** (the default: nothing is read or sent), **Test** (only the test phones are read and answered) and **On for everyone**. Messages from before a change of position are never answered.
 - Foyer reads new messages through SendPulse's API on every background sync. Adding the webhook address shown in Settings to the bot (incoming messages only) makes replies near-instant. SendPulse does not sign its webhooks, so the address contains a secret and the contents are ignored: a call only triggers a sync.
-- Connecting adds three editable rules and templates (weekend, after hours, property enquiry). A person gets at most one automatic reply in 12 hours, and none while the agent is in conversation with them.
+- Connecting adds three editable rules and templates (weekend, after hours, property enquiry). They answer only messages that contain a property link, and never landlords or sellers; untick "Only when the message contains a property link" on a rule to answer everyone. The greeting uses the first name on the WhatsApp profile, or "Hi there" when it does not read like a name. A person gets at most one automatic reply in 12 hours, and none while the agent is in conversation with them.
 - Conversations can only be started from the phone; approved Meta templates are not supported through SendPulse, and media opens on the phone.
 
 WhatsApp rules to keep in mind: you can send free-form messages only within 24 hours of the customer's last message; outside that window the CRM offers your approved templates. Conversations started by customers are free on the platform; template messages may be billed by Meta.

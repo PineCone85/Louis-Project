@@ -5,6 +5,14 @@ export function property24Link(text: string | null | undefined): string | null {
   return text?.match(PROPERTY24_URL)?.[0].replace(/[.,;:!?]+$/, "") ?? null;
 }
 
+/** A listing on Property24, Private Property or Rize. An agent's own page is not a listing. */
+const LISTING_LINK = /(?<![\w.@-])(?:https?:\/\/)?(?:[\w-]+\.)*(?:property24\.com|privateproperty\.co\.za|rize\.co\.za)\/(?!agents?\b|contact|about)[^\s<>"')\]]{3,}/i;
+
+/** The first link to a property in a message, or null. */
+export function propertyLink(text: string | null | undefined): string | null {
+  return text?.match(LISTING_LINK)?.[0].replace(/[.,;:!?]+$/, "") ?? null;
+}
+
 /** Enough by itself. English and Afrikaans. */
 const CLEAR =
   /property\s?24|\bp24\b|private\s?property|\bweb ?ref\b|\blisting\b|\bto let\b|\b(?:to|for) rent\b|\bte huur\b|\bfor sale\b|\bte koop\b|\bstill available\b|\bis (?:this|it|the [\w ]{1,25}) available\b|\bnog beskikbaar\b|\b(?:arrange|book|schedule|come|reël) (?:for )?(?:a |an |'n )?(?:viewing|besigtiging)\b/i;
@@ -21,7 +29,7 @@ const NOT_AN_ENQUIRY =
 /** True when a message reads like someone asking about a property to rent or buy. Plain word matching, no AI. */
 export function mentionsProperty(text: string | null | undefined): boolean {
   if (!text) return false;
-  if (property24Link(text)) return true;
+  if (propertyLink(text)) return true;
   if (NOT_AN_ENQUIRY.test(text)) return false;
   return CLEAR.test(text) || (DWELLING.test(text) && INTEREST.test(text));
 }

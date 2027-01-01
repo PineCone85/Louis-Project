@@ -18,7 +18,7 @@ import { stopSuggestions } from "./rental-suggestions";
 import { findClientByEmail, findClientByPhone } from "./matching";
 import { createNotification } from "./notifications";
 import { logActivity } from "./activity";
-import { mentionsProperty, property24Link, wantsToBuy } from "./property-mention";
+import { mentionsProperty, propertyLink, wantsToBuy } from "./property-mention";
 import { nameFromContact, splitName } from "@/lib/email-address";
 
 const MAX_TEXT = 200_000;
@@ -304,7 +304,7 @@ export async function ingestEmail(input: IngestEmailInput): Promise<IngestResult
 /** Adds the sender of a WhatsApp message to the pipeline and links their earlier messages. */
 async function createClientFromWhatsApp(phone: string, profileName: string | null, text: string): Promise<Client> {
   const name = splitName(profileName);
-  const link = property24Link(text);
+  const link = propertyLink(text);
   const [created] = await db
     .insert(clients)
     .values({
@@ -376,7 +376,7 @@ export async function ingestWhatsApp(input: IngestWhatsAppInput): Promise<Ingest
   if (!inserted) return { message: null, created: false, client };
 
   let autoCreated = false;
-  const wanted = input.prospects === "all" || (input.prospects === "property" && !input.agentWroteBefore && mentionsProperty(body));
+  const wanted = input.prospects === "all" || (input.prospects === "property" && (propertyLink(body) !== null || (!input.agentWroteBefore && mentionsProperty(body))));
   if (!client && wanted && input.type !== "reaction") {
     try {
       client = await createClientFromWhatsApp(phone, input.profileName, body);
@@ -407,7 +407,6 @@ export async function ingestWhatsApp(input: IngestWhatsAppInput): Promise<Ingest
     isNewContact,
     settings: input.settings,
     safeToReply,
-    agentWroteBefore: input.agentWroteBefore,
     inConversation: input.inConversation,
   });
   await dispatchWorkflowEvent({

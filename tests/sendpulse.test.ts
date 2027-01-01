@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { describeHours } from "@/lib/business-hours";
-import { mentionsProperty, property24Link, wantsToBuy } from "@/lib/messaging/property-mention";
+import { ruleMatches } from "@/lib/auto-reply/engine";
+import { greetingName } from "@/lib/messaging/greeting-name";
+import { mentionsProperty, property24Link, propertyLink, wantsToBuy } from "@/lib/messaging/property-mention";
 import { listOf, parseBot, parseChat, parseMessage, type SendPulseMessage } from "@/lib/sendpulse/parse";
 import { STARTER_REPLIES } from "@/lib/sendpulse/starter";
 import { SENDPULSE_TEXT_LIMIT } from "@/lib/sendpulse/client";
@@ -99,6 +101,65 @@ describe("messages about a property", () => {
     expect(wantsToBuy("https://www.property24.com/for-sale/a/b/c/1/2")).toBe(true);
     expect(wantsToBuy("looking to rent")).toBe(false);
   });
+});
+
+describe("property links", () => {
+  it.each([
+    "https://www.property24.com/to-rent/a/b/c/1/116000001",
+    "Is it available? www.property24.com/for-sale/a/b/c/1/2.",
+    "https://www.privateproperty.co.za/to-rent/gauteng/T123",
+    "https://www.rize.co.za/property/12345",
+  ])("is one: %s", (text) => expect(propertyLink(text)).not.toBeNull());
+
+  it.each(["Is the flat still available?", "I saw it on property24.com", "https://www.rize.co.za/agent-louis-pfuhl", "https://notproperty24.com/to-rent/1", "https://maps.app.goo.gl/abc", "", null])(
+    "is not one: %s",
+    (text) => expect(propertyLink(text)).toBeNull(),
+  );
+
+  it("are answered in business hours only, and not for owners", () => {
+    const at = (bodyText: string, sentAt: string, client: unknown = null) =>
+      ruleMatches(
+        { enabled: true, channel: "whatsapp", applyTo: "all", stages: [], triggerType: "property_enquiry" } as never,
+        {
+          channel: "whatsapp",
+          message: { bodyText, sentAt: new Date(sentAt) },
+          client,
+          settings: { timezone: "Africa/Johannesburg", businessHours: { days: [1, 2, 3, 4, 5], start: "09:00", end: "17:30", overrides: { "5": { start: "08:30", end: "13:00" } } } },
+        } as never,
+      );
+    const link = "https://www.property24.com/to-rent/a/b/c/1/116000001";
+    expect(at(link, "2027-01-04T08:00:00Z")).toBe(true);
+    expect(at("Is the flat still available?", "2027-01-04T08:00:00Z")).toBe(false);
+    expect(at(link, "2027-01-04T16:00:00Z")).toBe(false);
+    expect(at(link, "2027-01-08T11:30:00Z")).toBe(false);
+    expect(at(link, "2027-01-04T08:00:00Z", { clientType: "landlord", stage: "x" })).toBe(false);
+    expect(at(link, "2027-01-04T08:00:00Z", { clientType: "tenant", stage: "x" })).toBe(true);
+  });
+
+  it("can be required by any rule", () => {
+    const matches = (bodyText: string, propertyLinkOnly: boolean) =>
+      ruleMatches({ enabled: true, channel: "whatsapp", applyTo: "all", stages: [], triggerType: "any", propertyLinkOnly } as never, { channel: "whatsapp", message: { bodyText }, client: null } as never);
+    expect(matches("hello", false)).toBe(true);
+    expect(matches("hello", true)).toBe(false);
+    expect(matches("https://www.property24.com/to-rent/a/b/c/1/116000001", true)).toBe(true);
+  });
+});
+
+describe("the name in the greeting", () => {
+  it.each([
+    ["Thandi Mokoena", "Thandi"],
+    ["THANDI", "Thandi"],
+    ["jan van der merwe", "Jan"],
+    ["Anne-Marie", "Anne-Marie"],
+    ["Zoë K.", "Zoë"],
+    ["Mary King", "Mary"],
+    ["McKenzie", "McKenzie"],
+  ])("%s", (profile, name) => expect(greetingName(profile)).toBe(name));
+
+  it.each(["", null, "🌸", "Lerato 🌸", ".", "~", "JP", "J", "+27 82 123 4567", "Mr Smith", "Mommy of 2", "xoxo123", "Pretoria Plumbing", "Heyyyy", "Only God can judge me"])(
+    "not usable: %s",
+    (profile) => expect(greetingName(profile)).toBeNull(),
+  );
 });
 
 it("starter replies fit in one SendPulse message", () => {

@@ -25,6 +25,7 @@ function rule(overrides: Partial<AutoReplyRule>): AutoReplyRule {
     stages: [],
     cooldownHours: 24,
     oncePerThread: true,
+    propertyLinkOnly: false,
     templateId: "t1",
     position: 0,
     timesTriggered: 0,

@@ -166,6 +166,10 @@ function RuleForm({ rule, templates, timezone, onClose }: { rule: RuleWithTempla
           <input type="checkbox" name="enabled" defaultChecked={rule?.enabled ?? true} className="checkbox" />
           Rule enabled
         </label>
+        <label className="flex cursor-pointer items-center gap-2 text-[13px]">
+          <input type="checkbox" name="propertyLinkOnly" defaultChecked={rule?.propertyLinkOnly ?? false} className="checkbox" />
+          Only when the message contains a property link
+        </label>
         {channel === "email" ? (
           <label className="flex cursor-pointer items-center gap-2 text-[13px]">
             <input type="checkbox" name="oncePerThread" defaultChecked={rule?.oncePerThread ?? true} className="checkbox" />
@@ -243,6 +247,7 @@ export function RuleEditor({ rules, templates, timezone }: { rules: RuleWithTemp
                         {rule.triggerType === "keyword" && rule.keywords.length > 0 ? ` (${rule.keywords.join(", ")})` : ""}
                         {rule.triggerType === "weekly" && rule.weekly ? ` (${weekdayLabel(rule.weekly.fromDay, true)} ${rule.weekly.fromTime} to ${weekdayLabel(rule.weekly.untilDay, true)} ${rule.weekly.untilTime})` : ""}
                         {rule.triggerType === "away" && rule.awayFrom && rule.awayUntil ? ` (${formatDateTime(rule.awayFrom, timezone)} to ${formatDateTime(rule.awayUntil, timezone)})` : ""} · {labelFor(AUTO_REPLY_AUDIENCES, rule.applyTo)}
+                        {rule.propertyLinkOnly ? " · Only with a property link" : ""}
                         {rule.stages.length > 0 ? ` · Stages: ${rule.stages.map((key) => stageLabel(stages, key)).join(", ")}` : ""}
                       </p>
                       <p className="mt-0.5 text-[12px] text-ink-faint">

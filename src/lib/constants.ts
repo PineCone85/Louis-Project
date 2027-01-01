@@ -66,7 +66,7 @@ export const AUTO_REPLY_TRIGGERS = [
   { key: "any", label: "Every incoming message", description: "Reply to each message that arrives, subject to the cooldown." },
   { key: "new_contact", label: "First message from a contact", description: "Reply only to the first message ever received from a sender." },
   { key: "keyword", label: "Message contains keywords", description: "Reply when the subject or body contains any of the keywords." },
-  { key: "property_enquiry", label: "Message is about a property", description: "Reply to a first message that mentions a property, a listing or a viewing. People you have written to in the last 30 days are left alone." },
+  { key: "property_enquiry", label: "Property link in business hours", description: "Reply when a message that arrives during the business hours set in Settings contains a link to a property. Landlords and sellers are left alone." },
   { key: "outside_hours", label: "Outside business hours", description: "Reply when a message arrives outside the business hours set in Settings." },
   { key: "weekly", label: "Every week between", description: "Reply during a window that repeats every week, for example Friday evening to Monday morning." },
   { key: "away", label: "Away between dates", description: "Reply to messages that arrive during an away period, such as a holiday. The rule switches itself off when the period ends." },
