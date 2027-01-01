@@ -13,7 +13,7 @@ export const STARTER_REPLIES: Starter[] = [
     cooldownHours: 48,
     body: `Hi {{first_name}},
 
-Thank you for getting in touch. I've received your message and will attend to it first thing Monday morning.
+Thank you for getting in touch{{if property_link}} regarding this property: {{property_link}}{{end}}. I've received your message and will attend to it first thing Monday morning.
 
 If it's about a viewing, please let me know which days and times would work for you (weekdays after work or on a Saturday morning perhaps).
 
@@ -27,7 +27,7 @@ Louis`,
     cooldownHours: 12,
     body: `Hi {{first_name}},
 
-Thank you for getting in touch. You've caught me after hours, but I'll get back to you as soon as I'm back at work.
+Thank you for getting in touch{{if property_link}} regarding this property: {{property_link}}{{end}}. You've caught me after hours, but I'll get back to you as soon as I'm back at work.
 
 My hours are Mon - Thu, 09:00 - 17:30 and Fri, 08:30 - 13:00.
 
