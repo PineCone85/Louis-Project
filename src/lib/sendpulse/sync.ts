@@ -167,7 +167,7 @@ export async function syncSendPulse(now = new Date()): Promise<SendPulseSync> {
 
     let created = 0;
     let failure: string | null = null;
-    const notes: string[] = unreadable > 0 && chats.length === 0 ? ["SendPulse lists chats without a phone number Foyer can read."] : [];
+    const notes: string[] = unreadable > 0 ? [`${unreadable} chat${unreadable === 1 ? " hides its" : "s hide their"} phone number, so Foyer cannot file or answer ${unreadable === 1 ? "it" : "them"}. Answer on your phone.`] : [];
     for (const chat of due) {
       if (Date.now() - now.getTime() > BUDGET_MS) {
         failure = "There were too many chats to read in one go. Foyer carries on at the next check.";

@@ -1,6 +1,6 @@
 /**
- * Reads SendPulse's answers. Its published reference describes the fields only loosely, so every reader accepts the
- * variants it documents for its channels and reports what it cannot read instead of guessing.
+ * Reads SendPulse's answers (reference: https://api.sendpulse.com/.well-known/openapi/whatsapp.yaml). The reference leaves
+ * the contents of a message open, so the reader accepts variants and reports what it cannot read instead of guessing.
  */
 type Json = Record<string, unknown>;
 
@@ -72,9 +72,9 @@ export type SendPulseMessage = {
 };
 
 /** Events in the chat that nobody wrote. */
-const NOT_MESSAGES = new Set(["typing", "system", "manual_start_flow", "a360_start_flow", "pixel_start_flow", "operator", "operator_note", "operator_group_assigned"]);
+const NOT_MESSAGES = new Set(["typing", "system", "edit", "revoke", "request_welcome", "manual_start_flow", "a360_start_flow", "pixel_start_flow", "operator", "operator_note", "operator_group_assigned"]);
 const STATUS: Record<number, string> = { 3: "delivered", 4: "read", 6: "failed", 9: "read" };
-const KINDS: Record<string, string> = { image: "Photo", video: "Video", audio: "Voice message", voice: "Voice message", document: "Document", sticker: "Sticker", location: "Location", contacts: "Contact", order: "Order" };
+const KINDS: Record<string, string> = { image: "Photo", video: "Video", audio: "Voice message", voice: "Voice message", document: "Document", sticker: "Sticker", location: "Location", contacts: "Contact", order: "Order", call: "Call" };
 
 /** The text someone would see in the chat, or null when the content is not understood. */
 function contentText(type: string, content: Json): string | null {
